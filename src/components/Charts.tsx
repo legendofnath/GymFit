@@ -12,16 +12,18 @@ const MUSCLES: Muscle[] = ["chest", "back", "shoulders", "biceps", "triceps", "q
 export function MuscleSetsChart({
   sets,
   target,
+  period = "in the last 7 days",
 }: {
   sets: Record<Muscle, number>;
   target: [number, number];
+  period?: string;
 }) {
   const max = Math.max(target[1] + 4, ...MUSCLES.map((m) => sets[m]));
   const pct = (v: number) => `${(v / max) * 100}%`;
   return (
     <figure className="flex flex-col gap-3">
       <figcaption className="muted small">
-        Hard sets in the last 7 days. The shaded band is {target[0]} to {target[1]} sets, the usual weekly range for your goal.
+        Hard sets {period}. The shaded band is {target[0]} to {target[1]} sets, the usual weekly range for your goal.
       </figcaption>
       <ul className="flex flex-col gap-1.5" aria-hidden>
         {MUSCLES.map((m) => {
@@ -50,7 +52,7 @@ export function MuscleSetsChart({
         })}
       </ul>
       <table className="sr-only">
-        <caption>Hard sets per muscle, last 7 days</caption>
+        <caption>Hard sets per muscle, {period}</caption>
         <tbody>
           {MUSCLES.map((m) => (
             <tr key={m}>

@@ -152,6 +152,19 @@ export function newRecords(before: WorkoutLog[], workout: WorkoutLog, unit: Unit
       const bestE1Before = Math.max(...prior.map((p) => p.e1rm ?? 0));
       if (heaviestNow > heaviestBefore + 0.01) out.push(`${name}: heaviest set, ${round(heaviestNow)} ${unit}`);
       else if ((now.e1rm ?? 0) > bestE1Before + 0.01) out.push(`${name}: best estimated max, ${Math.round(now.e1rm!)} ${unit}`);
+      else {
+        // Most reps at a weight: more reps than ever logged at that weight or heavier.
+        const priorSets = before.flatMap((l) =>
+          l.exercises.filter((e) => e.exercise_id === ex.exercise_id).flatMap((e) => e.sets.map((s) => ({ w: (s.weight ?? 0) * factor(l.unit, unit), r: s.reps }))),
+        );
+        let best: { w: number; r: number } | null = null;
+        for (const s of ex.sets) {
+          const w = (s.weight ?? 0) * f;
+          const atOrAbove = priorSets.filter((p) => p.w >= w - 0.01);
+          if (w > 0 && atOrAbove.length && s.reps > Math.max(...atOrAbove.map((p) => p.r)) && (!best || w > best.w)) best = { w, r: s.reps };
+        }
+        if (best) out.push(`${name}: most reps at ${round(best.w)} ${unit}, ${best.r}`);
+      }
     } else {
       const bestBefore = Math.max(...prior.map((p) => p.value));
       if (now.value > bestBefore) {

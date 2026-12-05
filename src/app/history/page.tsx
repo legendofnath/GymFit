@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { VolumeChart } from "@/components/Charts";
 import { ExerciseSheet } from "@/components/ExerciseSheet";
+import { WeekOverview } from "@/components/WeekOverview";
 import { WorkoutEditor } from "@/components/WorkoutEditor";
 import { EXERCISES_BY_ID } from "@/lib/exercises";
 import { computeStats, lastResults, setCount, workoutVolume } from "@/lib/history";
@@ -67,6 +68,9 @@ function History() {
         </div>
       ) : (
         <>
+          <WeekOverview logs={logs} units={units} goal={state.prefs?.goal ?? "bodybuilding"} now={now} />
+
+          <h2 className="display">Last 30 days</h2>
           <section className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Last 30 days">
             {[
               { label: "Gym days, 30 days", value: stats.daysLast30 },

@@ -99,12 +99,17 @@ export function hoursSinceTrained(logs: WorkoutLog[], now: number): Partial<Reco
 
 /** Hard sets per muscle in the last 7 days. Secondary muscles count as half a set. */
 export function weeklySets(logs: WorkoutLog[], now: number): Record<Muscle, number> {
+  return setsBetween(logs, now - 7 * DAY, now + 1);
+}
+
+/** Hard sets per muscle for workouts finished in [from, to). Secondary muscles count as half a set. */
+export function setsBetween(logs: WorkoutLog[], from: number, to: number): Record<Muscle, number> {
   const out = {
     chest: 0, back: 0, shoulders: 0, biceps: 0, triceps: 0, quads: 0,
     hamstrings: 0, glutes: 0, calves: 0, core: 0, cardio: 0,
   } as Record<Muscle, number>;
   for (const log of logs) {
-    if (now - log.finished_at > 7 * DAY) continue;
+    if (log.finished_at < from || log.finished_at >= to) continue;
     for (const ex of log.exercises) {
       const def = EXERCISES_BY_ID[ex.exercise_id];
       if (!def || def.kind === "cardio") continue;
@@ -133,7 +138,8 @@ export interface Stats {
   minutesLast30: number;
 }
 
-function startOfWeek(ts: number): number {
+/** Monday 00:00 local time of the week containing ts. */
+export function startOfWeek(ts: number): number {
   const d = new Date(ts);
   d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));

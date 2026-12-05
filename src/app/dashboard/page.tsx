@@ -30,6 +30,7 @@ import { ROLE_INFO, STYLE_INFO } from "@/lib/learn";
 import { SPLITS, SPLITS_BY_ID, defaultSplit } from "@/lib/splits";
 import { chooseSplit as saveSplit, discardSession, finishWorkout, startSession, updateSession } from "@/lib/data";
 import { heaviestLogged, newRecords, recordToBeat, repsToBeat } from "@/lib/progress";
+import { weightOptions } from "@/lib/weights";
 import { elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "@/lib/session";
 import { currentGym, gymEquipment, useStore, type SetEntry, type Session } from "@/lib/store";
 import type { Goal, PlanExercise, Role } from "@/lib/types";
@@ -790,17 +791,21 @@ function Dashboard() {
                             ) : (
                               <>
                                 {!item.minutes && !hold && (
-                                  <input
-                                    className="input w-24 min-h-10"
-                                    inputMode="decimal"
+                                  <select
+                                    className="input w-[6.25rem] min-h-10 px-2"
                                     aria-label={`Set ${n + 1} weight in ${units}`}
-                                    placeholder={ex.requires.length ? units : "BW"}
                                     value={entry.weight}
                                     onChange={(e) => setEntry(item.exercise_id, n, { weight: e.target.value })}
-                                  />
+                                  >
+                                    {weightOptions(item.exercise_id, units, entry.weight).map((o) => (
+                                      <option key={o.value} value={o.value}>
+                                        {o.label}
+                                      </option>
+                                    ))}
+                                  </select>
                                 )}
                                 <input
-                                  className="input w-20 min-h-10"
+                                  className="input w-16 min-h-10"
                                   inputMode="numeric"
                                   aria-label={item.minutes ? "Minutes" : hold ? `Set ${n + 1} seconds` : `Set ${n + 1} reps`}
                                   value={entry.reps}

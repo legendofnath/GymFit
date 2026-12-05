@@ -6,6 +6,7 @@ import { MUSCLE_NAME } from "@/components/ExerciseSheet";
 import { addedExercise, buildEdited, toDraft, type DraftSet } from "@/lib/edit";
 import { EXERCISES, EXERCISES_BY_ID } from "@/lib/exercises";
 import type { Muscle } from "@/lib/types";
+import { weightOptions } from "@/lib/weights";
 import type { WorkoutLog } from "@/lib/history";
 
 const isHold = (id: string) => Boolean(EXERCISES_BY_ID[id]?.hold);
@@ -95,14 +96,18 @@ export function WorkoutEditor({
                 <div key={n} className="flex items-center gap-2">
                   <span className="muted small w-12 shrink-0">{ex.minutes ? "Time" : `Set ${n + 1}`}</span>
                   {!ex.minutes && !hold && (
-                    <input
-                      className="input w-20 min-h-10"
-                      inputMode="decimal"
+                    <select
+                      className="input w-28 min-h-10"
                       aria-label={`${name}, set ${n + 1} weight in ${log.unit}`}
-                      placeholder={EXERCISES_BY_ID[ex.exercise_id]?.requires.length ? log.unit : "BW"}
                       value={s.weight}
                       onChange={(e) => setSet(i, n, { weight: e.target.value })}
-                    />
+                    >
+                      {weightOptions(ex.exercise_id, log.unit, s.weight).map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
                   )}
                   <input
                     className="input w-16 min-h-10"

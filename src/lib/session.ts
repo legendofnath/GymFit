@@ -8,14 +8,14 @@ import type { Session } from "./store";
 /** With nothing logged or timed for this long, the workout counts as left open. */
 export const IDLE_LIMIT_MIN = 90;
 
-/** A hold timer stops by itself after this long, in case it is left running. */
-export const HOLD_CAP_SECONDS = 600;
+/** A timer left running stops itself after this long, or twice its target if longer. */
+export const TIMER_CAP_SECONDS = 600;
 
-/** When a running exercise timer ends by itself. */
+/** When a running exercise timer stops by itself, in case it is left running. */
 export function timerEnd(s: Session): number | null {
   const t = s.timer;
   if (!t) return null;
-  return t.started_at + (t.mode === "down" ? t.target_seconds : HOLD_CAP_SECONDS) * 1000;
+  return t.started_at + Math.max(TIMER_CAP_SECONDS, t.target_seconds * 2) * 1000;
 }
 
 /** The last moment the member did anything in this workout. */

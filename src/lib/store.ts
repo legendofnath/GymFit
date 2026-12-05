@@ -67,8 +67,8 @@ export interface ExerciseTimer {
   /** Which set row the time goes into. */
   index: number;
   started_at: number;
-  /** Counts up for holds (target shown), counts down for cardio. */
-  mode: "up" | "down";
+  /** Holds log seconds; cardio logs minutes. Both count up from zero. */
+  unit: "seconds" | "minutes";
   target_seconds: number;
 }
 

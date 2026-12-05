@@ -145,7 +145,7 @@ function Dashboard() {
     return () => clearInterval(timer);
   }, [workoutStarted]);
 
-  // An exercise timer that runs out (cardio) or is left running (a hold) logs itself.
+  // An exercise timer left running stops and logs itself.
   const runningTimerEnd = saved ? timerEnd(saved) : null;
   useEffect(() => {
     if (runningTimerEnd !== null && tick >= runningTimerEnd) stopTimer(runningTimerEnd);
@@ -272,7 +272,7 @@ function Dashboard() {
     patchSession((s) => ({ started_at: s.started_at ?? t, last_active_at: t }));
   }
 
-  /** Start the timer on a hold or a cardio piece. Cardio counts down, holds count up. */
+  /** Start the elapsed timer on a hold or a cardio piece. */
   function startTimer(item: PlanExercise, index: number) {
     if (!saved) return;
     const t = clock();
@@ -285,7 +285,7 @@ function Dashboard() {
     patchSession((s) => ({
       started_at: s.started_at ?? t,
       last_active_at: t,
-      timer: { exercise_id: item.exercise_id, index, started_at: t, mode: item.minutes ? "down" : "up", target_seconds: target },
+      timer: { exercise_id: item.exercise_id, index, started_at: t, unit: item.minutes ? "minutes" : "seconds", target_seconds: target },
     }));
   }
 
@@ -294,7 +294,7 @@ function Dashboard() {
     const t = saved?.timer;
     if (!t) return;
     const seconds = Math.max(1, Math.round((at - t.started_at) / 1000));
-    const value = t.mode === "down" ? String(Math.max(1, Math.round(seconds / 60))) : String(seconds);
+    const value = t.unit === "minutes" ? String(Math.max(1, Math.round(seconds / 60))) : String(seconds);
     patchSession(() => ({ timer: null }));
     setEntry(t.exercise_id, t.index, { reps: value, done: true }, at);
   }
@@ -736,15 +736,9 @@ function Dashboard() {
                             {timer && timer.exercise_id === item.exercise_id && timer.index === n ? (
                               <>
                                 <span className="num text-3xl" role="timer" aria-live="off">
-                                  {formatClock(
-                                    timer.mode === "down"
-                                      ? Math.max(0, Math.ceil((timer.started_at + timer.target_seconds * 1000 - tick) / 1000))
-                                      : Math.max(0, Math.floor((tick - timer.started_at) / 1000)),
-                                  )}
+                                  {formatClock(Math.max(0, Math.floor((tick - timer.started_at) / 1000)))}
                                 </span>
-                                <span className="muted small">
-                                  {timer.mode === "down" ? "left" : `of ${formatClock(timer.target_seconds)}`}
-                                </span>
+                                <span className="muted small">of {formatClock(timer.target_seconds)}</span>
                                 <button className="btn btn-sm ml-auto" onClick={cancelTimer}>
                                   Cancel
                                 </button>

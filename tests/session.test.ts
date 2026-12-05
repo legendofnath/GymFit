@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { IDLE_LIMIT_MIN, HOLD_CAP_SECONDS, elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "../src/lib/session";
+import { IDLE_LIMIT_MIN, TIMER_CAP_SECONDS, elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "../src/lib/session";
 import type { Session } from "../src/lib/store";
 
 const MIN = 60000;
@@ -34,10 +34,10 @@ test("a workout never started is never left open", () => {
   assert.equal(isLeftOpen(base({ started_at: null }), Date.now()), false);
 });
 
-test("a cardio timer ends at its target, a hold timer at the cap", () => {
+test("a timer left running stops at the cap, or twice its target for long cardio", () => {
   const t0 = 1_000_000_000_000;
-  assert.equal(timerEnd(base({ timer: { exercise_id: "x", index: 0, started_at: t0, mode: "down", target_seconds: 600 } })), t0 + 600_000);
-  assert.equal(timerEnd(base({ timer: { exercise_id: "x", index: 0, started_at: t0, mode: "up", target_seconds: 45 } })), t0 + HOLD_CAP_SECONDS * 1000);
+  assert.equal(timerEnd(base({ timer: { exercise_id: "x", index: 0, started_at: t0, unit: "seconds", target_seconds: 45 } })), t0 + TIMER_CAP_SECONDS * 1000);
+  assert.equal(timerEnd(base({ timer: { exercise_id: "x", index: 0, started_at: t0, unit: "minutes", target_seconds: 1200 } })), t0 + 2400_000);
 });
 
 test("a typed finish time must fall after the start and not in the future", () => {

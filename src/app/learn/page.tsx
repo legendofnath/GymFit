@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ExerciseSheet, MUSCLE_NAME } from "@/components/ExerciseSheet";
+import { GOALS } from "@/lib/goals";
 import { MuscleExplorer } from "@/components/MuscleExplorer";
 import { EXERCISES, PATTERN_INFO } from "@/lib/exercises";
 import { PRESCRIPTION } from "@/lib/generator";
@@ -20,7 +21,7 @@ const STEPS = [
   "After you log a workout, the next session picks targets from your results and the next day from what you have recovered from.",
 ];
 
-const GOAL_LABEL = { bodybuilding: "Build muscle", strength: "Strength", power: "Power", weight_loss: "Lose weight" } as const;
+const GOAL_LABEL = Object.fromEntries(Object.entries(GOALS).map(([g, i]) => [g, i.name])) as Record<string, string>;
 
 export default function LearnPage() {
   const state = useStore();

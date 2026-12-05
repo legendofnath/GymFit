@@ -37,6 +37,7 @@ import { weekStart } from "@/lib/week";
 import { GENERAL_WARMUP, routineFor } from "@/lib/warmups";
 import { WarmupList } from "@/components/WarmupList";
 import { InstallCard } from "@/components/DeviceSetup";
+import { GOALS, GOAL_ORDER } from "@/lib/goals";
 import { keepScreenOn, letScreenSleep, playRestOver, unlockSound } from "@/lib/alerts";
 import { MUSCLE_NAME } from "@/components/ExerciseSheet";
 import { elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "@/lib/session";
@@ -53,12 +54,7 @@ function musclesOf(ids: string[]): Muscle[] {
   return out;
 }
 
-const GOAL_NAME: Record<Goal, string> = {
-  strength: "Strength",
-  bodybuilding: "Build muscle",
-  power: "Power",
-  weight_loss: "Lose weight",
-};
+const GOAL_NAME = Object.fromEntries(Object.entries(GOALS).map(([g, i]) => [g, i.name])) as Record<Goal, string>;
 
 const ROLE_COLOR: Record<Role, string> = {
   main: "var(--plate-red)",
@@ -574,7 +570,7 @@ function Dashboard() {
                 Goal
               </label>
               <select id="goal" className="input" value={goal} onChange={(e) => setGoal(e.target.value as Goal)}>
-                {(Object.keys(GOAL_NAME) as Goal[]).map((g) => (
+                {GOAL_ORDER.map((g) => (
                   <option key={g} value={g}>
                     {GOAL_NAME[g]}
                   </option>

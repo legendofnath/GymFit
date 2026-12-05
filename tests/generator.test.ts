@@ -30,7 +30,7 @@ const base: GeneratorProfile = {
   units: "lb",
 };
 
-const GOALS: Goal[] = ["power", "strength", "weight_loss", "bodybuilding"];
+const GOALS: Goal[] = ["power", "strength", "weight_loss", "bodybuilding", "general", "calisthenics", "endurance"];
 const TYPES = Object.keys(BASELINES) as GymType[];
 const commercial = new Set(BASELINES.commercial);
 const ex = (id: string) => EXERCISES_BY_ID[id];

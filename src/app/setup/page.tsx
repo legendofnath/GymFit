@@ -14,15 +14,11 @@ import {
 } from "@/lib/store";
 import { BackupPanel } from "@/components/BackupPanel";
 import { saveProfile } from "@/lib/data";
+import { GOALS, GOAL_ORDER } from "@/lib/goals";
 import { SPLITS_BY_ID } from "@/lib/splits";
 import type { AvoidTag, Goal, Units } from "@/lib/types";
 
-const GOALS: { id: Goal; name: string; detail: string }[] = [
-  { id: "strength", name: "Strength", detail: "Lift heavier. 4 to 6 reps, longer rest." },
-  { id: "bodybuilding", name: "Build muscle", detail: "Size and shape. 8 to 15 reps." },
-  { id: "power", name: "Power", detail: "Your heaviest lifts. 2 to 5 reps." },
-  { id: "weight_loss", name: "Lose weight", detail: "Higher reps, short rest, cardio to finish." },
-];
+const GOAL_CHOICES = GOAL_ORDER.map((id) => ({ id, name: GOALS[id].name, detail: GOALS[id].detail }));
 
 const AVOID: { id: AvoidTag; name: string }[] = [
   { id: "overhead", name: "Pressing overhead" },
@@ -271,7 +267,7 @@ function SetupForm() {
           <fieldset>
             <legend className="field-label">Main goal</legend>
             <div className="grid gap-3 sm:grid-cols-2">
-              {GOALS.map((g) => (
+              {GOAL_CHOICES.map((g) => (
                 <label key={g.id} className="option">
                   <input type="radio" name="goal" checked={goal === g.id} onChange={() => setGoal(g.id)} />
                   <span className="option-body">

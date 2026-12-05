@@ -367,7 +367,7 @@ export const SPLITS_BY_ID: Record<string, Split> = Object.fromEntries(SPLITS.map
 
 /** A sensible default split for a member's days per week and goal. */
 export function defaultSplit(daysPerWeek: number, goal: string, experience: number): string {
-  if (goal === "weight_loss" && daysPerWeek <= 3) return "conditioning";
+  if ((goal === "weight_loss" || goal === "endurance") && daysPerWeek <= 3) return "conditioning";
   if (daysPerWeek <= 2) return "full_body";
   if (daysPerWeek === 3) return experience === 1 ? "full_body" : "ppl";
   if (daysPerWeek === 4) return goal === "strength" || goal === "power" ? "phul" : "upper_lower";

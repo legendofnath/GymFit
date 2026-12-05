@@ -1,6 +1,6 @@
 import { EXERCISES_BY_ID } from "./exercises";
 import { SPLITS_BY_ID } from "./splits";
-import type { Goal, LastResult, Muscle, Role, Units } from "./types";
+import type { Feel, Goal, LastResult, Muscle, Role, Units } from "./types";
 
 export interface LoggedSet {
   weight: number | null;
@@ -15,6 +15,8 @@ export interface LoggedExercise {
   minutes: number | null;
   /** Cardio distance, in miles when the workout's unit is lb, kilometres when kg. */
   distance?: number | null;
+  /** How it felt, if the member said. */
+  feel?: Feel;
   sets: LoggedSet[];
 }
 
@@ -34,12 +36,14 @@ export interface WorkoutLog {
   unit: Units;
   exercises: LoggedExercise[];
   kcal: number | null;
+  /** Done as part of a lighter (deload) week. */
+  lighter?: boolean;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Rough metabolic equivalents for a resistance session by goal. */
-const MET: Record<Goal, number> = { strength: 5, bodybuilding: 5, power: 4.5, weight_loss: 6 };
+const MET: Record<Goal, number> = { strength: 5, bodybuilding: 5, power: 4.5, weight_loss: 6, general: 5, calisthenics: 5, endurance: 7 };
 
 export function estimateKcal(goal: Goal, weightKg: number | null | undefined, minutes: number): number | null {
   if (!weightKg || minutes <= 0) return null;
@@ -71,6 +75,7 @@ export function lastResults(logs: WorkoutLog[]): Record<string, LastResult> {
       out[ex.exercise_id] = {
         weight: Math.max(...weighted.map((s) => s.weight as number)),
         hit_top: top !== undefined && ex.sets.length > 0 && ex.sets.every((s) => s.reps >= top),
+        ...(ex.feel ? { feel: ex.feel } : {}),
       };
     }
   }
@@ -128,6 +133,9 @@ export const WEEKLY_TARGET: Record<Goal, [number, number]> = {
   strength: [6, 12],
   power: [6, 10],
   weight_loss: [6, 12],
+  general: [6, 12],
+  calisthenics: [8, 16],
+  endurance: [4, 10],
 };
 
 export interface Stats {

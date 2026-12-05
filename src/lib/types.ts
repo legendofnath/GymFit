@@ -1,4 +1,10 @@
-export type Goal = "power" | "strength" | "weight_loss" | "bodybuilding";
+export type Goal = "power" | "strength" | "weight_loss" | "bodybuilding" | "general" | "calisthenics" | "endurance";
+
+/** How a set or exercise felt, used to adjust the next target. */
+export type Feel = "easy" | "right" | "hard";
+
+/** How much workouts change from week to week. */
+export type Variety = "steady" | "balanced" | "fresh";
 export type Units = "lb" | "kg";
 export type Muscle =
   | "chest"
@@ -154,6 +160,8 @@ export interface LastResult {
   weight: number;
   /** true when every logged set reached the top of the rep range */
   hit_top: boolean;
+  /** How the member said it felt, if they said. */
+  feel?: Feel;
 }
 
 export interface JournalSet {

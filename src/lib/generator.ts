@@ -1,10 +1,14 @@
 import { EXERCISES, EXERCISES_BY_ID } from "./exercises";
+import { CALISTHENICS_KIT, GOALS } from "./goals";
 import { SPLITS_BY_ID, type Slot, type SplitDay, type Style } from "./splits";
 import type {
   AvoidTag,
   Exercise,
+  Feel,
   Goal,
   LastResult,
+  Muscle,
+  Variety,
   PlanDay,
   PlanExercise,
   Role,
@@ -22,6 +26,14 @@ export interface GeneratorProfile {
   units: Units;
   /** Most exercises in a session, not counting a cardio finisher. Unset means as many as fit. */
   max_exercises?: number;
+  /** Muscles to give extra work. */
+  focus?: Muscle[];
+  /** How much workouts change from week to week. Balanced when unset. */
+  variety?: Variety;
+  /** Exercises never to suggest. */
+  excluded?: string[];
+  /** Exercises kept on a split day, keyed "split:dayIndex". */
+  pins?: Record<string, string[]>;
 }
 
 /** What the generator knows about recent training. */
@@ -32,6 +44,12 @@ export interface GeneratorContext {
   recent?: string[];
   /** Changes tie-breaks between equally good choices. */
   seed?: string;
+  /** Starting weight for an exercise never logged, in the member's units. */
+  start?: (exerciseId: string) => number | null;
+  /** A lighter (deload) session: fewer sets, about 10 percent less weight. */
+  lighter?: boolean;
+  /** Which split day this is, "split:dayIndex", for pinned exercises. Set by generateSplitDay. */
+  pinKey?: string;
 }
 
 interface Scheme {
@@ -64,12 +82,9 @@ export const PRESCRIPTION: Record<Style, Record<Exclude<Role, "finisher">, Schem
   },
 };
 
-export const STYLE_FOR_GOAL: Record<Goal, Style> = {
-  power: "power",
-  strength: "strength",
-  bodybuilding: "hypertrophy",
-  weight_loss: "conditioning",
-};
+export const STYLE_FOR_GOAL: Record<Goal, Style> = Object.fromEntries(
+  Object.entries(GOALS).map(([g, info]) => [g, info.style]),
+) as Record<Goal, Style>;
 
 const WARMUP_SECONDS = 5 * 60;
 const SECONDS_PER_SET = 45;
@@ -91,18 +106,32 @@ function hash(text: string): number {
 export function isUsable(
   ex: Exercise,
   available: ReadonlySet<string>,
-  profile: Pick<GeneratorProfile, "experience" | "avoid">,
+  profile: Pick<GeneratorProfile, "experience" | "avoid"> & Partial<Pick<GeneratorProfile, "excluded">>,
 ): boolean {
+  if (profile.excluded?.includes(ex.id)) return false;
   if (ex.difficulty > profile.experience) return false;
   if (ex.avoid.some((tag) => profile.avoid.includes(tag))) return false;
   return ex.requires.every((item) => available.has(item));
 }
 
-/** Target weight for the next session, from the last logged result. */
+/**
+ * Target weight for the next session, from the last logged result and how it felt.
+ * Every set at the top of the rep range, or "easy": add a step.
+ * "Hard" without reaching the top: one step lighter. Otherwise stay.
+ */
 export function nextTarget(last: LastResult | undefined, units: Units): number | null {
   if (!last) return null;
   const step = units === "lb" ? 5 : 2.5;
-  return last.hit_top ? last.weight + step : last.weight;
+  const feel: Feel | undefined = last.feel;
+  if (feel === "hard") return last.hit_top ? last.weight : Math.max(step, last.weight - step);
+  if (last.hit_top || feel === "easy") return last.weight + step;
+  return last.weight;
+}
+
+/** A lighter version of a weight: about 90 percent, rounded to the unit's step. */
+function lighterWeight(w: number, units: Units): number {
+  const step = units === "lb" ? 5 : 2.5;
+  return Math.max(step, Math.round((w * 0.9) / step) * step);
 }
 
 /** Reps limited to what the exercise suits. */
@@ -115,13 +144,14 @@ function fitReps(wanted: [number, number], ex: Exercise): [number, number] {
   return exHi < lo ? [Math.max(exLo, exHi - 4), exHi] : [exLo, Math.min(exHi, exLo + 4)];
 }
 
-function prescribe(
+export function prescribe(
   ex: Exercise,
   role: Role,
   style: Style,
   units: Units,
   history: Record<string, LastResult>,
   fixed?: Slot["scheme"],
+  ctx: Pick<GeneratorContext, "start" | "lighter"> = {},
 ): PlanExercise {
   if (ex.kind === "cardio" || role === "finisher") {
     return {
@@ -135,14 +165,17 @@ function prescribe(
     };
   }
   const base = PRESCRIPTION[style][role];
+  const sets = fixed?.sets ?? base.sets;
+  let target = ex.requires.length ? (nextTarget(history[ex.id], units) ?? ctx.start?.(ex.id) ?? null) : null;
+  if (target !== null && ctx.lighter) target = lighterWeight(target, units);
   return {
     exercise_id: ex.id,
     role,
-    sets: fixed?.sets ?? base.sets,
+    sets: ctx.lighter ? Math.max(2, Math.round(sets * 0.6)) : sets,
     reps: fixed ? fixed.reps : fitReps(base.reps, ex),
     minutes: null,
     rest_seconds: base.rest,
-    target_weight: ex.requires.length ? nextTarget(history[ex.id], units) : null,
+    target_weight: target,
   };
 }
 
@@ -178,11 +211,16 @@ export function scoreExercise(
   slot: Slot,
   style: Style,
   day: Exercise[],
-  profile: Pick<GeneratorProfile, "experience">,
+  profile: Pick<GeneratorProfile, "experience"> & Partial<Pick<GeneratorProfile, "variety" | "focus" | "goal">>,
   recent: string[],
   seed: string,
 ): number {
   let score = ex.staple * 2;
+  // Calisthenics: body weight, bars, rings and bands come first.
+  if (profile.goal && GOALS[profile.goal].bodyweightFirst) {
+    score += ex.requires.every((r) => CALISTHENICS_KIT.has(r)) ? 6 : -14;
+  }
+  if (profile.focus?.includes(ex.muscle)) score += 1;
   if (slot.role !== "finisher") {
     score += TIER_FIT[slot.role][ex.tier];
     const [lo, hi] = slot.scheme?.reps ?? PRESCRIPTION[style][slot.role].reps;
@@ -194,9 +232,14 @@ export function scoreExercise(
   const preferIndex = slot.prefer?.indexOf(ex.id) ?? -1;
   if (preferIndex >= 0) score += 10 - preferIndex;
 
-  // Recently used: lose points so sessions rotate through good options.
+  // Recently used. Steady keeps the same exercises so they can be progressed;
+  // balanced keeps the main lifts and rotates accessories; fresh rotates everything.
   const uses = recent.filter((id) => id === ex.id).length;
-  score -= uses * 2.5;
+  const variety = profile.variety ?? "balanced";
+  const keyLift = slot.role === "main" || slot.role === "secondary";
+  if (variety === "steady") score += Math.min(uses, 2) * 2;
+  else if (variety === "balanced" && keyLift) score += Math.min(uses, 2) * 1.5;
+  else score -= uses * 2.5;
 
   // Two very draining lifts in one session is rarely a good idea.
   if (ex.fatigue === 3 && day.some((d) => d.fatigue === 3) && preferIndex < 0) score -= 7;
@@ -225,7 +268,7 @@ export function generateSplitDay(
   const split = SPLITS_BY_ID[splitId] ?? SPLITS_BY_ID.full_body;
   const index = ((dayIndex % split.days.length) + split.days.length) % split.days.length;
   const day = split.days[index];
-  const plan = buildDay(day, profile, available, ctx);
+  const plan = buildDay(day, profile, available, { ...ctx, pinKey: `${split.id}:${index}` });
   return { ...plan, split: split.id, day_index: index };
 }
 
@@ -240,12 +283,18 @@ function buildDay(
   const recent = ctx.recent ?? [];
   const history = ctx.history ?? {};
   const seed = `${ctx.seed ?? ""}:${template.name}`;
+  const pinned = new Set(ctx.pinKey ? (profile.pins?.[ctx.pinKey] ?? []) : []);
 
   const chosen: Exercise[] = [];
   const items: PlanExercise[] = [];
   const slots = [...template.slots];
-  // Weight loss gets a cardio finisher on every day.
-  if (profile.goal === "weight_loss" && !slots.some((s) => s.role === "finisher")) slots.push({ role: "finisher" });
+  // Focus muscles trained this day get one more accessory exercise.
+  const finisherAt = slots.findIndex((s) => s.role === "finisher");
+  for (const m of profile.focus ?? []) {
+    if (template.muscles.includes(m)) slots.splice(finisherAt < 0 ? slots.length : finisherAt, 0, { role: "accessory", muscles: [m] });
+  }
+  // Some goals end every day with cardio.
+  if (GOALS[profile.goal].cardioEveryDay && !slots.some((s) => s.role === "finisher")) slots.push({ role: "finisher" });
 
   for (const slot of slots) {
     const pool = candidates(slot, usable).filter((ex) => !chosen.includes(ex));
@@ -253,14 +302,24 @@ function buildDay(
     let best = pool[0];
     let bestScore = -Infinity;
     for (const ex of pool) {
-      const s = scoreExercise(ex, slot, style, chosen, profile, recent, seed);
+      // A pinned exercise always wins a slot it fits.
+      const s = scoreExercise(ex, slot, style, chosen, profile, recent, seed) + (pinned.has(ex.id) ? 100 : 0);
       if (s > bestScore) {
         bestScore = s;
         best = ex;
       }
     }
     chosen.push(best);
-    items.push(prescribe(best, slot.role, style, profile.units, history, slot.scheme));
+    items.push(prescribe(best, slot.role, style, profile.units, history, slot.scheme, ctx));
+  }
+
+  // Pinned exercises that no slot picked are added as accessories.
+  for (const id of pinned) {
+    const ex = usable.find((e) => e.id === id);
+    if (ex && !chosen.includes(ex)) {
+      chosen.push(ex);
+      items.push(prescribe(ex, ex.kind === "cardio" ? "finisher" : ex.tier === "main" ? "secondary" : "accessory", style, profile.units, history, undefined, ctx));
+    }
   }
 
   // Too little equipment for the template: top up with whatever is possible.
@@ -270,7 +329,7 @@ function buildDay(
       .sort((a, b) => b.staple - a.staple || hash(seed + a.id) - hash(seed + b.id))[0];
     if (!extra) break;
     chosen.push(extra);
-    items.push(prescribe(extra, "accessory", style, profile.units, history));
+    items.push(prescribe(extra, "accessory", style, profile.units, history, undefined, ctx));
   }
 
   const fixed = new Set(items.filter((_, i) => slots[i]?.scheme).map((it) => it.exercise_id));
@@ -404,6 +463,7 @@ export function findSubstitute(
   profile: GeneratorProfile,
   history: Record<string, LastResult> = {},
   seed = "",
+  ctx: Pick<GeneratorContext, "start"> = {},
 ): PlanExercise | null {
   const original = EXERCISES_BY_ID[exerciseId];
   const current = day.exercises.find((e) => e.exercise_id === exerciseId);
@@ -426,7 +486,7 @@ export function findSubstitute(
       .map((ex) => ({ ex, s: scoreExercise(ex, slot, style, [], profile, [], seed) }))
       .sort((a, b) => b.s - a.s)[0].ex;
     return {
-      ...prescribe(best, role, style, profile.units, history),
+      ...prescribe(best, role, style, profile.units, history, undefined, ctx),
       sets: current.sets,
       rest_seconds: current.rest_seconds,
       reps: best.kind === "cardio" ? null : current.reps ? fitReps(current.reps, best) : null,

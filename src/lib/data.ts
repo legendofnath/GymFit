@@ -72,6 +72,11 @@ export function finishWorkout(log: WorkoutLog) {
   update((s) => ({ log: [log, ...s.log], session: null }));
 }
 
+/** Save changes to a finished workout. The edited copy replaces the one with the same id. */
+export function updateWorkout(log: WorkoutLog) {
+  update((s) => ({ log: s.log.map((l) => (l.id === log.id ? log : l)) }));
+}
+
 /** Delete a workout. Returns it so the screen can offer undo. */
 export function deleteWorkout(id: string): WorkoutLog | null {
   let removed: WorkoutLog | null = null;

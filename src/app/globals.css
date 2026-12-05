@@ -419,3 +419,8 @@ input[type="range"] {
     transition-duration: 1ms !important;
   }
 }
+
+/* Progress chart points: a ring on hover or keyboard focus. */
+.progress-point { outline: none; cursor: default; }
+.progress-point:hover circle:last-of-type,
+.progress-point:focus-visible circle:last-of-type { stroke: var(--chalk); r: 6; }

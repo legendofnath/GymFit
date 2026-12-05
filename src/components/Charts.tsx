@@ -113,3 +113,71 @@ export function VolumeChart({
     </figure>
   );
 }
+
+/**
+ * One exercise's progress over time: a single line, oldest to newest. Each
+ * point can be hovered or focused for its value.
+ */
+export function ProgressChart({
+  points,
+  unitLabel,
+  caption,
+}: {
+  points: { label: string; value: number; title: string }[];
+  unitLabel: string;
+  caption: string;
+}) {
+  if (points.length < 2) return null;
+  const W = 320;
+  const H = 140;
+  const pad = { l: 12, r: 12, t: 20, b: 10 };
+  const values = points.map((p) => p.value);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || Math.max(1, hi * 0.1);
+  const y = (v: number) => pad.t + (1 - (v - lo + span * 0.1) / (span * 1.2)) * (H - pad.t - pad.b);
+  const x = (i: number) => pad.l + (i / (points.length - 1)) * (W - pad.l - pad.r);
+  const path = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
+  const last = points.length - 1;
+  return (
+    <figure className="flex flex-col gap-2">
+      <figcaption className="muted small">{caption}</figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" role="img" aria-label={caption}>
+        {[lo, hi].map((v, i) => (
+          <line key={i} x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--edge)" strokeWidth={1} strokeDasharray={i ? "3 4" : undefined} />
+        ))}
+        <path d={path} fill="none" stroke="var(--plate-yellow)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {points.map((p, i) => (
+          <g key={i} className="progress-point" tabIndex={0}>
+            <title>{`${p.title}: ${p.value} ${unitLabel}`}</title>
+            <circle cx={x(i)} cy={y(p.value)} r={12} fill="transparent" />
+            <circle cx={x(i)} cy={y(p.value)} r={4.5} fill="var(--plate-yellow)" stroke="var(--steel)" strokeWidth={2} />
+          </g>
+        ))}
+        <text x={x(last)} y={y(points[last].value) - 10} textAnchor="end" fill="var(--chalk)" fontSize="12" fontWeight="600">
+          {points[last].value} {unitLabel}
+        </text>
+      </svg>
+      <div className="muted flex justify-between text-xs" aria-hidden>
+        <span>{points[0].label}</span>
+        <span>
+          Low {lo}, high {hi} {unitLabel}
+        </span>
+        <span>{points[last].label}</span>
+      </div>
+      <table className="sr-only">
+        <caption>{caption}</caption>
+        <tbody>
+          {points.map((p, i) => (
+            <tr key={i}>
+              <th>{p.title}</th>
+              <td>
+                {p.value} {unitLabel}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}

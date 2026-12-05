@@ -29,6 +29,7 @@ import {
 import { ROLE_INFO, STYLE_INFO } from "@/lib/learn";
 import { SPLITS, SPLITS_BY_ID, defaultSplit } from "@/lib/splits";
 import { chooseSplit as saveSplit, discardSession, finishWorkout, startSession, updateSession } from "@/lib/data";
+import { heaviestLogged, newRecords } from "@/lib/progress";
 import { elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "@/lib/session";
 import { currentGym, gymEquipment, useStore, type SetEntry, type Session } from "@/lib/store";
 import type { Goal, PlanExercise, Role } from "@/lib/types";
@@ -126,6 +127,7 @@ function Dashboard() {
   const [notice, setNotice] = useState<string | null>(null);
   const [sheet, setSheet] = useState<string | null>(null);
   const [finished, setFinished] = useState<WorkoutLog | null>(null);
+  const [records, setRecords] = useState<string[]>([]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // Rest timer: when it ends, which exercise it is for, and the current tick.
   const [rest, setRest] = useState<{ end: number; total: number; name: string } | null>(null);
@@ -213,6 +215,13 @@ function Dashboard() {
   }
 
   function setEntry(exerciseId: string, index: number, patch: Partial<SetEntry>, when = clock()) {
+    if (patch.done && saved) {
+      const weight = Number(entriesFor(saved, exerciseId)[index]?.weight) || 0;
+      const best = heaviestLogged(state.log, exerciseId, units);
+      if (best > 0 && weight > best) {
+        setNotice(`New record: ${weight} ${units} on ${EXERCISES_BY_ID[exerciseId].name}, the heaviest you've logged (was ${best}).`);
+      }
+    }
     if (patch.done) {
       const item = saved?.day.exercises.find((e) => e.exercise_id === exerciseId);
       if (item && !item.minutes && item.rest_seconds > 0 && clock() - when < item.rest_seconds * 1000) {
@@ -355,6 +364,7 @@ function Dashboard() {
       exercises,
       kcal: estimateKcal(saved.goal, state.body?.weight_kg, duration),
     };
+    setRecords(newRecords(state.log, entry, units));
     finishWorkout(entry);
     setFinished(entry);
     setDayIndex(recommendDay(split.id, [entry, ...state.log], end).dayIndex);
@@ -559,6 +569,18 @@ function Dashboard() {
                   </div>
                 )}
               </dl>
+              {records.length > 0 && (
+                <div className="well flex flex-col gap-1" style={{ outline: "1.5px solid var(--plate-yellow)" }}>
+                  <p className="font-semibold">
+                    {records.length === 1 ? "New personal record" : `${records.length} new personal records`}
+                  </p>
+                  <ul className="small flex flex-col gap-0.5">
+                    {records.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <p className="muted small">
                 Saved to your history. Next up is {split.days[recommendDay(split.id, state.log, finished.finished_at).dayIndex].name}.{" "}
                 <Link href="/history" className="underline underline-offset-4">

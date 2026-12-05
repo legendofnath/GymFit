@@ -5,6 +5,9 @@ import { EQUIPMENT_BY_ID } from "@/lib/catalog";
 import { EXERCISES_BY_ID, PATTERN_INFO } from "@/lib/exercises";
 import { ROLE_INFO } from "@/lib/learn";
 import type { LastResult, Muscle, PlanExercise, Units } from "@/lib/types";
+import { exerciseSessions, personalRecords, progressKind } from "@/lib/progress";
+import { useStore } from "@/lib/store";
+import { ProgressChart } from "./Charts";
 import { EquipmentArt } from "./EquipmentArt";
 
 export const MUSCLE_NAME: Record<Muscle, string> = {
@@ -36,6 +39,10 @@ export function ExerciseSheet({
   onClose: () => void;
 }) {
   const ex = EXERCISES_BY_ID[exerciseId];
+  const log = useStore().log;
+  const sessions = exerciseSessions(log, exerciseId, units);
+  const records = personalRecords(log, exerciseId, units);
+  const kind = progressKind(exerciseId, log);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -111,6 +118,8 @@ export function ExerciseSheet({
           <p>{ex.mistake}</p>
         </section>
 
+        <ExerciseProgress sessions={sessions} records={records} kind={kind} units={units} />
+
         {item && role && (
           <section className="well flex flex-col gap-2">
             <h3>Why it&apos;s in today&apos;s plan</h3>
@@ -132,5 +141,77 @@ export function ExerciseSheet({
         )}
       </div>
     </div>
+  );
+}
+
+function shortDate(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** Personal records, a progress line and the last few sessions for one exercise. */
+function ExerciseProgress({
+  sessions,
+  records,
+  kind,
+  units,
+}: {
+  sessions: ReturnType<typeof exerciseSessions>;
+  records: ReturnType<typeof personalRecords>;
+  kind: ReturnType<typeof progressKind>;
+  units: Units;
+}) {
+  if (!sessions.length) {
+    return (
+      <section className="flex flex-col gap-2">
+        <h3>Your progress</h3>
+        <p className="muted small">Log this exercise once and your records and progress show here.</p>
+      </section>
+    );
+  }
+  const unitLabel = kind === "weighted" ? units : kind === "hold" ? "sec" : kind === "cardio" ? "min" : "reps";
+  const caption =
+    kind === "weighted"
+      ? `Estimated max per workout (${units}), from your best set`
+      : kind === "hold"
+        ? "Longest hold per workout (seconds)"
+        : kind === "cardio"
+          ? "Minutes per workout"
+          : "Most reps in a set per workout";
+  const recent = sessions.slice(-12);
+  const describe = (s: (typeof sessions)[number]) =>
+    kind === "weighted"
+      ? `${s.best.weight ?? "BW"} ${s.best.weight ? units : ""} × ${s.best.reps}`.replace("  ", " ")
+      : kind === "hold"
+        ? `${s.value} sec`
+        : kind === "cardio"
+          ? `${s.value} min`
+          : `${s.value} reps`;
+  return (
+    <section className="flex flex-col gap-3">
+      <h3>Your progress</h3>
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {records.map((r) => (
+          <div key={r.label} className="well">
+            <dt className="muted small">{r.label}</dt>
+            <dd className="num text-xl leading-tight">{r.value}</dd>
+            <dd className="muted text-xs">{shortDate(r.date)}</dd>
+          </div>
+        ))}
+      </dl>
+      <ProgressChart
+        caption={caption}
+        unitLabel={unitLabel}
+        points={recent.map((s) => ({ label: shortDate(s.date), value: kind === "weighted" ? Math.round(s.value) : s.value, title: shortDate(s.date) }))}
+      />
+      <ul className="flex flex-col gap-1">
+        {[...sessions].reverse().slice(0, 5).map((s) => (
+          <li key={s.log_id} className="flex justify-between gap-3 border-b py-1 small" style={{ borderColor: "var(--edge)" }}>
+            <span className="muted">{shortDate(s.date)}</span>
+            <span>Best set {describe(s)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { VolumeChart } from "@/components/Charts";
 import { ExerciseSheet } from "@/components/ExerciseSheet";
+import { WorkoutEditor } from "@/components/WorkoutEditor";
 import { EXERCISES_BY_ID } from "@/lib/exercises";
 import { computeStats, lastResults, setCount, workoutVolume } from "@/lib/history";
 import { deleteWorkout, restoreWorkout } from "@/lib/data";
@@ -30,6 +31,8 @@ function History() {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [sheet, setSheet] = useState<string | null>(null);
   const [undo, setUndo] = useState<WorkoutLog | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
 
   // The undo offer disappears after 10 seconds.
   useEffect(() => {
@@ -117,8 +120,19 @@ function History() {
                     </span>
                   </button>
 
-                  {expanded && (
+                  {expanded && editing === log.id && (
+                    <WorkoutEditor
+                      log={log}
+                      weightKg={state.body?.weight_kg}
+                      onDone={(ok) => {
+                        setEditing(null);
+                        if (ok) setSaved(log.id);
+                      }}
+                    />
+                  )}
+                  {expanded && editing !== log.id && (
                     <div className="flex flex-col gap-3">
+                      {saved === log.id && <p className="small" role="status">Changes saved.</p>}
                       <ul className="flex flex-col gap-2">
                         {log.exercises.map((ex) => (
                           <li key={ex.exercise_id} className="well flex flex-col gap-1">
@@ -155,9 +169,14 @@ function History() {
                             </button>
                           </>
                         ) : (
-                          <button className="btn btn-sm ml-auto" onClick={() => setConfirming(log.id)}>
-                            Delete workout
-                          </button>
+                          <>
+                            <button className="btn btn-sm ml-auto" onClick={() => { setEditing(log.id); setSaved(null); }}>
+                              Edit workout
+                            </button>
+                            <button className="btn btn-sm" onClick={() => setConfirming(log.id)}>
+                              Delete workout
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { VolumeChart } from "@/components/Charts";
 import { ExerciseSheet } from "@/components/ExerciseSheet";
+import { BodyWeightLog } from "@/components/BodyWeightLog";
 import { WeekOverview } from "@/components/WeekOverview";
 import { WorkoutEditor } from "@/components/WorkoutEditor";
 import { EXERCISES_BY_ID } from "@/lib/exercises";
@@ -145,7 +146,7 @@ function History() {
                             </button>
                             <p className="muted small">
                               {ex.minutes
-                                ? `${ex.sets[0]?.reps ?? ex.minutes} minutes`
+                                ? `${ex.sets[0]?.reps ?? ex.minutes} minutes${ex.distance ? `, ${ex.distance} ${log.unit === "lb" ? "mi" : "km"}` : ""}`
                                 : EXERCISES_BY_ID[ex.exercise_id]?.hold
                                   ? ex.sets.map((s) => `${s.reps * 5}s`).join(", ") + " holds"
                                   : ex.sets.map((s) => `${s.weight ?? "BW"}×${s.reps}`).join(", ")}
@@ -191,6 +192,8 @@ function History() {
           </ol>
         </>
       )}
+
+      <BodyWeightLog entries={state.bodyLog ?? []} units={units} profileKg={state.body?.weight_kg ?? null} />
 
       {undo && (
         <div role="status" className="fixed inset-x-0 bottom-20 z-40 mx-auto flex max-w-md justify-center px-5 sm:bottom-6">

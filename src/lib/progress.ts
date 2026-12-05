@@ -121,6 +121,14 @@ export function personalRecords(logs: WorkoutLog[], exerciseId: string, unit: Un
   } else if (kind === "cardio") {
     const t = top((s) => s.value, (a, b) => a > b);
     if (t) out.push({ label: "Longest session", value: `${t.v} min`, date: t.s.date });
+    let far: { d: number; date: string } | null = null;
+    for (const l of logs)
+      for (const e of l.exercises)
+        if (e.exercise_id === exerciseId && e.distance) {
+          const d = round(e.distance * (l.unit === unit ? 1 : l.unit === "kg" ? 0.621371 : 1.609344));
+          if (!far || d > far.d) far = { d, date: l.date };
+        }
+    if (far) out.push({ label: "Farthest", value: `${far.d} ${unit === "lb" ? "mi" : "km"}`, date: far.date });
   } else {
     const t = top((s) => s.value, (a, b) => a > b);
     if (t) out.push({ label: "Most reps in a set", value: `${t.v}`, date: t.s.date });
@@ -166,6 +174,15 @@ export function newRecords(before: WorkoutLog[], workout: WorkoutLog, unit: Unit
         if (best) out.push(`${name}: most reps at ${round(best.w)} ${unit}, ${best.r}`);
       }
     } else {
+      if (kind === "cardio" && ex.distance) {
+        const conv = (d: number, from: Units) => d * (from === unit ? 1 : from === "kg" ? 0.621371 : 1.609344);
+        const farBefore = Math.max(
+          0,
+          ...before.flatMap((l) => l.exercises.filter((e) => e.exercise_id === ex.exercise_id && e.distance).map((e) => conv(e.distance!, l.unit))),
+        );
+        const d = conv(ex.distance, workout.unit);
+        if (farBefore > 0 && d > farBefore + 0.001) out.push(`${name}: farthest, ${round(d)} ${unit === "lb" ? "mi" : "km"}`);
+      }
       const bestBefore = Math.max(...prior.map((p) => p.value));
       if (now.value > bestBefore) {
         const what = kind === "hold" ? `longest hold, ${now.value} sec` : kind === "cardio" ? `longest session, ${now.value} min` : `most reps, ${now.value}`;

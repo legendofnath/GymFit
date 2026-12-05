@@ -6,7 +6,7 @@ import { MUSCLE_NAME } from "@/components/ExerciseSheet";
 import { addedExercise, buildEdited, toDraft, type DraftSet } from "@/lib/edit";
 import { EXERCISES, EXERCISES_BY_ID } from "@/lib/exercises";
 import type { Muscle } from "@/lib/types";
-import { countOptions, weightOptions } from "@/lib/weights";
+import { countOptions, distanceOptions, distanceUnit, weightOptions } from "@/lib/weights";
 import type { WorkoutLog } from "@/lib/history";
 
 const isHold = (id: string) => Boolean(EXERCISES_BY_ID[id]?.hold);
@@ -135,6 +135,25 @@ export function WorkoutEditor({
                   )}
                 </div>
               ))}
+              {ex.minutes !== null && (
+                <div className="flex items-center gap-2">
+                  <span className="muted small w-12 shrink-0">Distance</span>
+                  <select
+                    className="input w-[5.5rem] min-h-10 px-2"
+                    aria-label={`${name} distance in ${distanceUnit(log.unit)}`}
+                    value={ex.distance ?? ""}
+                    onChange={(e) => setDraft((d) => ({ ...d, exercises: d.exercises.map((x, j) => (j === i ? { ...x, distance: e.target.value } : x)) }))}
+                  >
+                    <option value="">–</option>
+                    {distanceOptions(log.unit, ex.distance).map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="muted small">{distanceUnit(log.unit)}</span>
+                </div>
+              )}
               {!ex.minutes && (
                 <button className="btn btn-sm self-start" onClick={() => addSet(i)}>
                   Add set

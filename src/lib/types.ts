@@ -129,6 +129,8 @@ export interface PlanExercise {
   target_weight: number | null;
   /** set when this exercise replaced another one */
   swapped_from?: string;
+  /** Done back to back with the next exercise, resting after the pair. */
+  superset_next?: boolean;
 }
 
 export interface PlanDay {

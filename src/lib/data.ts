@@ -11,7 +11,8 @@
 
 import type { GymInfo } from "./gyms";
 import { localDate, type WorkoutLog } from "./history";
-import { update, type Body, type Preferences, type Session, type State } from "./store";
+import type { WeekPlanState } from "./plan";
+import { update, type Body, type BodyEntry, type Preferences, type Session, type State } from "./store";
 
 // ---------- profile ----------
 
@@ -67,9 +68,41 @@ export function discardSession() {
 
 // ---------- finished workouts ----------
 
-/** Archive a finished workout and clear the one in progress. */
+/** Archive a finished workout and clear the one in progress. A workout started from the week plan is marked done there. */
 export function finishWorkout(log: WorkoutLog) {
-  update((s) => ({ log: [log, ...s.log], session: null }));
+  update((s) => {
+    const i = s.session?.plan_index;
+    const plan =
+      s.plan && i !== null && i !== undefined && s.plan.days[i]
+        ? { ...s.plan, days: s.plan.days.map((d, k) => (k === i ? { ...d, log_id: log.id } : d)) }
+        : s.plan;
+    return { log: [log, ...s.log], session: null, plan };
+  });
+}
+
+// ---------- week plan ----------
+
+export function savePlan(plan: WeekPlanState | null) {
+  update(() => ({ plan }));
+}
+
+// ---------- body weight ----------
+
+/** Log a body weight. The newest entry also becomes the profile's weight, used for calorie estimates. */
+export function logBodyWeight(weightKg: number, at: number) {
+  update((s) => {
+    const entry: BodyEntry = { id: `b${at.toString(36)}`, at, date: localDate(at), weight_kg: weightKg };
+    const bodyLog = [entry, ...s.bodyLog].sort((a, b) => b.at - a.at);
+    const latest = bodyLog[0];
+    return { bodyLog, body: s.body ? { ...s.body, weight_kg: latest.weight_kg } : s.body };
+  });
+}
+
+export function deleteBodyWeight(id: string) {
+  update((s) => {
+    const bodyLog = s.bodyLog.filter((b) => b.id !== id);
+    return { bodyLog, body: s.body && bodyLog[0] ? { ...s.body, weight_kg: bodyLog[0].weight_kg } : s.body };
+  });
 }
 
 /** Save changes to a finished workout. The edited copy replaces the one with the same id. */
@@ -96,7 +129,7 @@ export function restoreWorkout(log: WorkoutLog) {
 const BACKUP_APP = "GymFit";
 const BACKUP_VERSION = 1;
 
-type Saved = Pick<State, "body" | "prefs" | "gymId" | "customGyms" | "edits" | "log">;
+type Saved = Pick<State, "body" | "prefs" | "gymId" | "customGyms" | "edits" | "log"> & Partial<Pick<State, "bodyLog" | "plan">>;
 
 interface Backup {
   app: typeof BACKUP_APP;
@@ -118,6 +151,8 @@ export function exportBackup(state: State, now: number): { filename: string; tex
       customGyms: state.customGyms,
       edits: state.edits,
       log: state.log,
+      bodyLog: state.bodyLog,
+      plan: state.plan,
     },
   };
   // Local date, so an evening backup is named for today rather than tomorrow in UTC.
@@ -157,6 +192,8 @@ export function readBackup(text: string): { ok: true; data: Saved; workouts: num
     customGyms: Array.isArray(d.customGyms) ? (d.customGyms as GymInfo[]) : [],
     edits: isObject(d.edits) ? (d.edits as State["edits"]) : {},
     log: validLog,
+    bodyLog: Array.isArray(d.bodyLog) ? (d.bodyLog as State["bodyLog"]) : [],
+    plan: isObject(d.plan) ? (d.plan as unknown as State["plan"]) : null,
   };
   return { ok: true, data, workouts: validLog.length };
 }

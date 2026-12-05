@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { SEEDED_GYMS, resolveEquipment, type EquipmentEdits, type GymInfo } from "./gyms";
 import type { WorkoutLog } from "./history";
+import type { WeekPlanState } from "./plan";
 import type { AvoidTag, Goal, PlanDay, Units } from "./types";
 
 export interface Body {
@@ -37,11 +38,26 @@ export interface State {
   session: Session | null;
   /** Finished workouts, newest first. */
   log: WorkoutLog[];
+  /** Body weight entries, newest first. */
+  bodyLog: BodyEntry[];
+  /** The week planned ahead, if any. */
+  plan: WeekPlanState | null;
+}
+
+export interface BodyEntry {
+  id: string;
+  /** When it was logged. */
+  at: number;
+  /** YYYY-MM-DD, local */
+  date: string;
+  weight_kg: number;
 }
 
 export interface SetEntry {
   weight: string;
   reps: string;
+  /** Cardio only: distance in miles (lb) or kilometres (kg). */
+  distance?: string;
   done: boolean;
 }
 
@@ -60,6 +76,8 @@ export interface Session {
   last_active_at?: number | null;
   /** The exercise timer running for a hold or a cardio piece, if any. */
   timer?: ExerciseTimer | null;
+  /** Index of the week-plan day this workout came from, if any. */
+  plan_index?: number | null;
 }
 
 export interface ExerciseTimer {
@@ -74,7 +92,7 @@ export interface ExerciseTimer {
 
 // Kept in the browser for now. Accounts and a database replace this in a later step.
 const KEY = "fit3.state.v1";
-const SERVER: State = { hydrated: false, body: null, prefs: null, gymId: null, customGyms: [], edits: {}, session: null, log: [] };
+const SERVER: State = { hydrated: false, body: null, prefs: null, gymId: null, customGyms: [], edits: {}, session: null, log: [], bodyLog: [], plan: null };
 
 let state: State | null = null;
 const listeners = new Set<() => void>();

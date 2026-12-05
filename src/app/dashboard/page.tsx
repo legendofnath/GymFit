@@ -30,7 +30,10 @@ import { ROLE_INFO, STYLE_INFO } from "@/lib/learn";
 import { SPLITS, SPLITS_BY_ID, defaultSplit } from "@/lib/splits";
 import { chooseSplit as saveSplit, discardSession, finishWorkout, startSession, updateSession } from "@/lib/data";
 import { heaviestLogged, newRecords, recordToBeat, repsToBeat } from "@/lib/progress";
-import { countOptions, weightOptions } from "@/lib/weights";
+import { countOptions, distanceOptions, distanceUnit, pace, weightKind, weightOptions } from "@/lib/weights";
+import { blankEntries, blankSession, isHold } from "@/lib/entries";
+import { describePlates, platesFor } from "@/lib/plates";
+import { weekStart } from "@/lib/week";
 import { GENERAL_WARMUP, routineFor } from "@/lib/warmups";
 import { WarmupList } from "@/components/WarmupList";
 import { MUSCLE_NAME } from "@/components/ExerciseSheet";
@@ -89,20 +92,6 @@ function itemMinutes(item: PlanExercise): number {
   return item.minutes ?? (item.sets * (45 + item.rest_seconds) + 60) / 60;
 }
 
-/** Holds are logged in seconds; one rep of a hold is 5 seconds. */
-const isHold = (exerciseId: string) => Boolean(EXERCISES_BY_ID[exerciseId]?.hold);
-
-function blankEntries(item: PlanExercise, units: string): SetEntry[] {
-  void units;
-  const weight = item.target_weight === null ? "" : String(item.target_weight);
-  const hold = isHold(item.exercise_id);
-  return Array.from({ length: item.minutes ? 1 : item.sets }, () => ({
-    weight,
-    reps: item.minutes ? String(item.minutes) : item.reps ? String(item.reps[1] * (hold ? 5 : 1)) : "",
-    done: false,
-  }));
-}
-
 const hhmmOf = (ms: number) => {
   const d = new Date(ms);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -140,6 +129,7 @@ function Dashboard() {
   const [start, setStart] = useState(saved?.start ?? nowHHMM);
   const [notice, setNotice] = useState<string | null>(null);
   const [sheet, setSheet] = useState<string | null>(null);
+  const [platesFor_, setPlatesFor] = useState<string | null>(null);
   const [finished, setFinished] = useState<WorkoutLog | null>(null);
   const [records, setRecords] = useState<string[]>([]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -193,6 +183,11 @@ function Dashboard() {
     max_exercises: maxExercises || undefined,
   };
   const stats = computeStats(state.log, units, now);
+  // Today's day in this week's plan, if the plan is for this week.
+  const plan = state.plan && state.plan.week_start === weekStart(now) ? state.plan : null;
+  const todayWeekday = (new Date(now).getDay() + 6) % 7;
+  const todayIndex = plan ? plan.days.findIndex((d) => d.weekday === todayWeekday) : -1;
+  const todayPlanned = todayIndex >= 0 ? plan!.days[todayIndex] : null;
   const sets = weeklySets(state.log, now);
 
   function chooseSplit(id: string) {
@@ -212,7 +207,7 @@ function Dashboard() {
       recent: recentExercises(state.log),
       seed: String(clock()),
     });
-    const entries = Object.fromEntries(day.exercises.map((item) => [item.exercise_id, blankEntries(item, units)]));
+    const entries = Object.fromEntries(day.exercises.map((item) => [item.exercise_id, blankEntries(item)]));
     setNotice(null);
     setFinished(null);
     startSession({ day, gymId: gym.id, goal, minutes, start, entries, started_at: null });
@@ -225,7 +220,7 @@ function Dashboard() {
     const existing = s.entries?.[exerciseId];
     if (existing) return existing;
     const item = s.day.exercises.find((e) => e.exercise_id === exerciseId);
-    return item ? blankEntries(item, units) : [];
+    return item ? blankEntries(item) : [];
   }
 
   function setEntry(exerciseId: string, index: number, patch: Partial<SetEntry>, when = clock()) {
@@ -238,7 +233,7 @@ function Dashboard() {
     }
     if (patch.done) {
       const item = saved?.day.exercises.find((e) => e.exercise_id === exerciseId);
-      if (item && !item.minutes && item.rest_seconds > 0 && clock() - when < item.rest_seconds * 1000) {
+      if (item && !item.minutes && !item.superset_next && item.rest_seconds > 0 && clock() - when < item.rest_seconds * 1000) {
         const t = when;
         setTick(t);
         setRestOver(false);
@@ -281,12 +276,33 @@ function Dashboard() {
     patchSession((s) => {
       const entries = { ...s.entries };
       delete entries[exerciseId];
-      entries[sub.exercise_id] = blankEntries(sub, units);
+      entries[sub.exercise_id] = blankEntries(sub);
       return {
-        day: { ...s.day, exercises: s.day.exercises.map((it) => (it.exercise_id === exerciseId ? sub : it)) },
+        day: { ...s.day, exercises: s.day.exercises.map((it) => (it.exercise_id === exerciseId ? { ...sub, superset_next: it.superset_next } : it)) },
         entries,
       };
     });
+  }
+
+  /** Pair an exercise with the next one as a superset, or split the pair. */
+  function toggleSuperset(index: number) {
+    patchSession((s) => ({
+      day: { ...s.day, exercises: s.day.exercises.map((it, i) => (i === index ? { ...it, superset_next: !it.superset_next } : it)) },
+    }));
+  }
+
+  /** Load today's planned day from the week plan. */
+  function startPlanned(index: number) {
+    const planned = state.plan?.days[index];
+    if (!planned) return;
+    if (doneSets > 0) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setRest(null);
+    setNotice(null);
+    setFinished(null);
+    startSession({ day: planned.day, gymId: gym.id, goal, minutes, start, entries: blankSession(planned.day.exercises), started_at: null, plan_index: index });
   }
 
   function startClock() {
@@ -351,7 +367,8 @@ function Dashboard() {
         exercise_id: item.exercise_id,
         role: item.role,
         reps: item.reps,
-        minutes: item.minutes,
+        minutes: item.minutes ? Number(saved.entries?.[item.exercise_id]?.[0]?.reps) || item.minutes : null,
+        distance: item.minutes ? Number(saved.entries?.[item.exercise_id]?.[0]?.distance) || null : null,
         sets: (saved.entries?.[item.exercise_id] ?? [])
           .filter((e) => e.done)
           .map((e) => ({
@@ -437,10 +454,31 @@ function Dashboard() {
           className={`panel flex flex-col gap-6 lg:sticky lg:top-4 lg:order-1 lg:self-start ${saved ? "order-2" : "order-1"}`}
           aria-label="Workout settings"
         >
-          <div className="well flex flex-col gap-1">
-            <p className="small font-semibold">Next up: {split.days[recommendation.dayIndex].name}</p>
-            <p className="muted small">{recommendation.reason}</p>
-          </div>
+          {todayPlanned ? (
+            <div className="well flex flex-col gap-2" style={{ outline: "1.5px solid var(--plate-yellow)" }}>
+              <p className="small font-semibold">Today&apos;s plan: {todayPlanned.day.focus}</p>
+              {todayPlanned.log_id ? (
+                <p className="muted small">Done and logged.</p>
+              ) : saved?.plan_index === todayIndex ? (
+                <p className="muted small">In progress.</p>
+              ) : (
+                <button className="btn btn-go btn-sm self-start" onClick={() => startPlanned(todayIndex)}>
+                  Start today&apos;s workout
+                </button>
+              )}
+              <Link href="/week" className="small underline underline-offset-4">
+                See the week plan
+              </Link>
+            </div>
+          ) : (
+            <div className="well flex flex-col gap-1">
+              <p className="small font-semibold">Next up: {split.days[recommendation.dayIndex].name}</p>
+              <p className="muted small">{recommendation.reason}</p>
+              <Link href="/week" className="small underline underline-offset-4">
+                {plan ? "See the week plan" : "Plan your whole week"}
+              </Link>
+            </div>
+          )}
 
           <div>
             <label className="field-label" htmlFor="split">
@@ -757,8 +795,21 @@ function Dashboard() {
                   const nextSet = entries.find((e) => !e.done);
                   const workingWeight = Number(nextSet?.weight) || item.target_weight || 0;
                   const toBeat = pr?.kind === "weighted" ? repsToBeat(pr.bestE1rm, workingWeight) : null;
+                  const prev = i > 0 ? saved.day.exercises[i - 1] : null;
+                  const partner = item.superset_next ? saved.day.exercises[i + 1] : null;
+                  const inSuperset = Boolean(item.superset_next || prev?.superset_next);
+                  const isLast = i === saved.day.exercises.length - 1;
+                  const barbell = weightKind(item.exercise_id) === "barbell" && !item.minutes;
+                  const load = barbell && workingWeight > 0 ? platesFor(workingWeight, units) : null;
                   return (
-                    <li key={item.exercise_id} className="panel flex flex-col gap-3 p-4" style={done ? { outline: "1.5px solid var(--plate-green)" } : undefined}>
+                    <li
+                      key={item.exercise_id}
+                      className={`panel flex flex-col gap-3 p-4 ${prev?.superset_next ? "-mt-1" : ""}`}
+                      style={{
+                        ...(done ? { outline: "1.5px solid var(--plate-green)" } : {}),
+                        ...(inSuperset ? { borderLeft: "4px solid var(--plate-blue)" } : {}),
+                      }}
+                    >
                       <div className="flex items-start gap-3 sm:gap-4">
                         <span className="num w-16 shrink-0 pt-0.5 text-lg">{clockTime(startHHMM, timeline![i])}</span>
                         <button
@@ -773,6 +824,7 @@ function Dashboard() {
                             <span className="tag-dot" style={{ color: ROLE_COLOR[role] }} />
                             {ROLE_INFO[role].name}
                             {item.swapped_from && <span className="muted"> · swapped in</span>}
+                            {inSuperset && <span style={{ color: "var(--plate-blue)" }}> · superset</span>}
                           </p>
                           <h3>
                             <button className="text-left underline decoration-[var(--edge)] underline-offset-4" onClick={() => setSheet(item.exercise_id)}>
@@ -787,6 +839,11 @@ function Dashboard() {
                                 : `${item.sets} × ${item.reps![0] === item.reps![1] ? item.reps![0] : `${item.reps![0]}–${item.reps![1]}`} reps · rest ${item.rest_seconds >= 120 ? `${item.rest_seconds / 60} min` : `${item.rest_seconds}s`}`}
                             {item.target_weight !== null && ` · target ${item.target_weight} ${units}`}
                           </p>
+                          {partner && (
+                            <p className="small mt-0.5" style={{ color: "var(--plate-blue)" }}>
+                              One set of this, then one of {EXERCISES_BY_ID[partner.exercise_id].name}, then rest.
+                            </p>
+                          )}
                           {pr && pr.records[0] && (
                             <p className="small mt-0.5">
                               <span style={{ color: "var(--plate-yellow)" }}>Record</span> {pr.records[0].value}
@@ -875,7 +932,56 @@ function Dashboard() {
                             )}
                           </div>
                         ))}
+                        {item.minutes && entries[0] && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="muted small w-12 shrink-0">Distance</span>
+                            <select
+                              className="input w-[5.5rem] min-h-10 px-2"
+                              aria-label={`${ex.name} distance in ${distanceUnit(units)}`}
+                              value={entries[0].distance ?? ""}
+                              onChange={(e) => setEntry(item.exercise_id, 0, { distance: e.target.value })}
+                            >
+                              <option value="">–</option>
+                              {distanceOptions(units, entries[0].distance).map((v) => (
+                                <option key={v} value={v}>
+                                  {v}
+                                </option>
+                              ))}
+                            </select>
+                            <span className="muted small">{distanceUnit(units)}</span>
+                            {pace(Number(entries[0].reps), Number(entries[0].distance)) && (
+                              <span className="small">
+                                Pace {pace(Number(entries[0].reps), Number(entries[0].distance))} per {distanceUnit(units)}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {load && platesFor_ === item.exercise_id && (
+                          <p className="well small" role="status">
+                            <strong>{workingWeight} {units}:</strong> {load.bar} {units} bar + {describePlates(load.perSide)} on each side
+                            {load.short > 0 && ` (closest is ${load.total} ${units})`}
+                          </p>
+                        )}
                         <div className="mt-1 flex flex-wrap gap-2">
+                          {load && (
+                            <button
+                              className="btn btn-sm"
+                              aria-expanded={platesFor_ === item.exercise_id}
+                              onClick={() => setPlatesFor(platesFor_ === item.exercise_id ? null : item.exercise_id)}
+                            >
+                              Plates
+                            </button>
+                          )}
+                          {!isLast && (
+                            <button
+                              className="btn btn-sm"
+                              aria-pressed={Boolean(item.superset_next)}
+                              style={item.superset_next ? { borderColor: "var(--plate-blue)", color: "var(--plate-blue)" } : undefined}
+                              onClick={() => toggleSuperset(i)}
+                            >
+                              {item.superset_next ? "Unlink superset" : "Superset with next"}
+                            </button>
+                          )}
                           {!item.minutes && (
                             <button className="btn btn-sm" onClick={() => addSet(item.exercise_id)}>
                               Add set

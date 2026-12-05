@@ -32,3 +32,14 @@ test("rep, second and minute pickers, keeping an odd value", () => {
   assert.ok(countOptions("seconds", "42").includes("42"));
   assert.ok(countOptions("minutes").includes("90"));
 });
+
+import { distanceOptions, pace } from "../src/lib/weights";
+
+test("distance picker and pace", () => {
+  const d = distanceOptions("lb");
+  assert.equal(d[0], "0.1");
+  assert.ok(d.includes("3.1") && d.includes("26") && d.includes("13.5"));
+  assert.equal(pace(30, 3), "10:00");
+  assert.equal(pace(28.5, 3), "9:30");
+  assert.equal(pace(30, 0), null);
+});

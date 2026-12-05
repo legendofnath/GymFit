@@ -5,7 +5,8 @@ import { estimateKcal, localDate, type WorkoutLog } from "./history";
 
 export type Draft = { date: string; start: string; end: string; exercises: DraftExercise[] };
 export type DraftSet = { weight: string; reps: string };
-export type DraftExercise = { exercise_id: string; minutes: number | null; reps: [number, number] | null; role?: WorkoutLog["exercises"][number]["role"]; sets: DraftSet[] };
+export type DraftExercise = {
+  distance?: string; exercise_id: string; minutes: number | null; reps: [number, number] | null; role?: WorkoutLog["exercises"][number]["role"]; sets: DraftSet[] };
 
 const hhmm = (ms: number) => {
   const d = new Date(ms);
@@ -43,6 +44,7 @@ export function buildEdited(
       reps: ex.reps,
       // Cardio's minutes follow what was entered.
       minutes: ex.minutes ? Number(ex.sets[0]?.reps) || ex.minutes : null,
+      ...(ex.minutes ? { distance: Number(ex.distance) || null } : {}),
       sets: ex.sets
         .map((s) => {
           const n = Number(s.reps) || 0;
@@ -75,6 +77,7 @@ export function toDraft(log: WorkoutLog): Draft {
       minutes: ex.minutes,
       reps: ex.reps,
       role: ex.role,
+      ...(ex.minutes ? { distance: ex.distance ? String(ex.distance) : "" } : {}),
       sets: ex.sets.map((s) => ({
         weight: s.weight === null ? "" : String(s.weight),
         reps: String(!ex.minutes && isHold(ex.exercise_id) ? s.reps * 5 : s.reps),

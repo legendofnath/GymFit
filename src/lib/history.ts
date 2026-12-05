@@ -13,6 +13,8 @@ export interface LoggedExercise {
   /** Planned rep range, used to decide whether to add weight next time. */
   reps: [number, number] | null;
   minutes: number | null;
+  /** Cardio distance, in miles when the workout's unit is lb, kilometres when kg. */
+  distance?: number | null;
   sets: LoggedSet[];
 }
 

@@ -11,7 +11,7 @@ const state: State = {
   customGyms: [],
   edits: { "lafitness-phoenix-greenway": { added: ["sled"], removed: ["dip_station"] } },
   session: null,
-  log: [
+  bodyLog: [], plan: null, log: [
     {
       id: "w1", date: "2026-12-01", started_at: 1, finished_at: 3600001, gym_id: "g", gym_name: "Gym",
       focus: "Upper", goal: "strength", unit: "lb", kcal: 300,

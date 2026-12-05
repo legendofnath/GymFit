@@ -95,3 +95,24 @@ export function countOptions(kind: "reps" | "seconds" | "minutes", current?: str
   }
   return list.map(String);
 }
+
+/** Distance picker: miles for lb users, kilometres for kg users. */
+export function distanceOptions(unit: Units, current?: string): string[] {
+  const list = [...range(0.1, 10, 0.1), ...range(10.5, 30, 0.5), ...range(31, 50, 1)];
+  const cur = Number(current);
+  if (current && cur > 0 && !list.includes(cur)) {
+    list.push(cur);
+    list.sort((a, b) => a - b);
+  }
+  void unit;
+  return list.map(String);
+}
+
+export const distanceUnit = (unit: Units) => (unit === "lb" ? "mi" : "km");
+
+/** Minutes per mile or kilometre, as "9:30". Null without both numbers. */
+export function pace(minutes: number, distance: number): string | null {
+  if (!(minutes > 0) || !(distance > 0)) return null;
+  const secs = Math.round((minutes * 60) / distance);
+  return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+}

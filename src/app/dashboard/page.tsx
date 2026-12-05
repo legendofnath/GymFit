@@ -30,10 +30,23 @@ import { ROLE_INFO, STYLE_INFO } from "@/lib/learn";
 import { SPLITS, SPLITS_BY_ID, defaultSplit } from "@/lib/splits";
 import { chooseSplit as saveSplit, discardSession, finishWorkout, startSession, updateSession } from "@/lib/data";
 import { heaviestLogged, newRecords, recordToBeat, repsToBeat } from "@/lib/progress";
-import { weightOptions } from "@/lib/weights";
+import { countOptions, weightOptions } from "@/lib/weights";
+import { GENERAL_WARMUP, routineFor } from "@/lib/warmups";
+import { WarmupList } from "@/components/WarmupList";
+import { MUSCLE_NAME } from "@/components/ExerciseSheet";
 import { elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "@/lib/session";
 import { currentGym, gymEquipment, useStore, type SetEntry, type Session } from "@/lib/store";
-import type { Goal, PlanExercise, Role } from "@/lib/types";
+import type { Goal, Muscle, PlanExercise, Role } from "@/lib/types";
+
+/** The main muscles of a list of exercises, in order, without cardio. */
+function musclesOf(ids: string[]): Muscle[] {
+  const out: Muscle[] = [];
+  for (const id of ids) {
+    const m = EXERCISES_BY_ID[id]?.muscle;
+    if (m && m !== "cardio" && !out.includes(m)) out.push(m);
+  }
+  return out;
+}
 
 const GOAL_NAME: Record<Goal, string> = {
   strength: "Strength",
@@ -582,6 +595,14 @@ function Dashboard() {
                   </ul>
                 </div>
               )}
+              <details>
+                <summary className="cursor-pointer small font-semibold underline underline-offset-4">
+                  Cool-down stretches for what you trained
+                </summary>
+                <div className="mt-3">
+                  <WarmupList items={routineFor(musclesOf(finished.exercises.map((e) => e.exercise_id)), "stretch", available, 5)} available={available} flat />
+                </div>
+              </details>
               <p className="muted small">
                 Saved to your history. Next up is {split.days[recommendDay(split.id, state.log, finished.finished_at).dayIndex].name}.{" "}
                 <Link href="/history" className="underline underline-offset-4">
@@ -702,12 +723,26 @@ function Dashboard() {
               {notice && <p className="well small">{notice}</p>}
 
               <ol className="flex flex-col gap-2">
-                <li className="well flex items-center gap-4">
-                  <span className="num w-16 shrink-0 text-lg">{clockTime(startHHMM, 0)}</span>
-                  <span>
-                    <span className="block font-semibold">Warm-up, 5 minutes</span>
-                    <span className="muted small">Easy cardio, then two light sets of your first exercise.</span>
-                  </span>
+                <li className="well flex flex-col gap-3">
+                  <div className="flex items-center gap-4">
+                    <span className="num w-16 shrink-0 text-lg">{clockTime(startHHMM, 0)}</span>
+                    <span>
+                      <span className="block font-semibold">Warm-up, 5 minutes</span>
+                      <span className="muted small">Easy cardio, a few moves for today&apos;s muscles, then two light sets of your first exercise.</span>
+                    </span>
+                  </div>
+                  <details className="sm:pl-20">
+                    <summary className="cursor-pointer small font-semibold underline underline-offset-4">
+                      Show warm-up for {musclesOf(saved.day.exercises.map((e) => e.exercise_id)).slice(0, 4).map((m) => MUSCLE_NAME[m].toLowerCase()).join(", ")}
+                    </summary>
+                    <div className="mt-3">
+                      <WarmupList
+                        items={[GENERAL_WARMUP[0], ...routineFor(musclesOf(saved.day.exercises.map((e) => e.exercise_id)).slice(0, 4), "warm-up", available, 4)]}
+                        available={available}
+                        flat
+                      />
+                    </div>
+                  </details>
                 </li>
                 {saved.day.exercises.map((item, i) => {
                   const ex = EXERCISES_BY_ID[item.exercise_id];
@@ -804,13 +839,19 @@ function Dashboard() {
                                     ))}
                                   </select>
                                 )}
-                                <input
-                                  className="input w-16 min-h-10"
-                                  inputMode="numeric"
+                                <select
+                                  className="input w-[4.25rem] min-h-10 px-2"
                                   aria-label={item.minutes ? "Minutes" : hold ? `Set ${n + 1} seconds` : `Set ${n + 1} reps`}
                                   value={entry.reps}
                                   onChange={(e) => setEntry(item.exercise_id, n, { reps: e.target.value })}
-                                />
+                                >
+                                  {!entry.reps && <option value="">–</option>}
+                                  {countOptions(item.minutes ? "minutes" : hold ? "seconds" : "reps", entry.reps).map((v) => (
+                                    <option key={v} value={v}>
+                                      {v}
+                                    </option>
+                                  ))}
+                                </select>
                                 <span className="muted small">{item.minutes ? "min" : hold ? "sec" : "reps"}</span>
                                 {timed && !entry.done && (
                                   <button

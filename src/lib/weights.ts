@@ -76,3 +76,22 @@ export function weightOptions(exerciseId: string, unit: Units, current?: string)
   if (kind === "added") return [{ value: "", label: "Body weight" }, ...opts.map((o) => ({ ...o, label: `+${o.label}` }))];
   return [{ value: "", label: "Choose" }, ...opts];
 }
+
+/**
+ * Picker options for reps, hold seconds or cardio minutes. A value already
+ * entered that isn't on the list is kept, in order.
+ */
+export function countOptions(kind: "reps" | "seconds" | "minutes", current?: string): string[] {
+  const list =
+    kind === "seconds"
+      ? range(5, 300, 5)
+      : kind === "minutes"
+        ? [...range(1, 60, 1), ...range(65, 180, 5)]
+        : [...range(1, 30, 1), 35, 40, 45, 50];
+  const cur = Number(current);
+  if (current && cur > 0 && !list.includes(cur)) {
+    list.push(cur);
+    list.sort((a, b) => a - b);
+  }
+  return list.map(String);
+}

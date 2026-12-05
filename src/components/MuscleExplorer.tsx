@@ -8,6 +8,8 @@ import { currentGym, gymEquipment, useStore } from "@/lib/store";
 import type { Exercise, Muscle } from "@/lib/types";
 import { ExerciseSheet, MUSCLE_NAME } from "./ExerciseSheet";
 import { MuscleMap, VIEW_OF } from "./MuscleMap";
+import { WarmupList } from "./WarmupList";
+import { forMuscle } from "@/lib/warmups";
 
 const clock = () => Date.now();
 
@@ -19,6 +21,7 @@ export function MuscleExplorer() {
   const [muscle, setMuscle] = useState<Muscle>("chest");
   const [gymOnly, setGymOnly] = useState(Boolean(gym));
   const [mode, setMode] = useState<"explore" | "week">("explore");
+  const [show_, setShow] = useState<"train" | "warm-up" | "stretch">("train");
   const [sheet, setSheet] = useState<string | null>(null);
   const [now] = useState(clock);
 
@@ -54,7 +57,22 @@ export function MuscleExplorer() {
         <h2 id="muscles-title" className="display">
           Muscle map
         </h2>
-        <p className="lede">Tap a muscle to see what it does and every way to train it.</p>
+        <p className="lede">Tap a muscle to see how to train it, warm it up or stretch it.</p>
+      </div>
+
+      <div className="choices" role="radiogroup" aria-label="Show">
+        {(
+          [
+            ["train", "Exercises"],
+            ["warm-up", "Warm-ups"],
+            ["stretch", "Stretches"],
+          ] as const
+        ).map(([id, label]) => (
+          <label key={id} className="choice">
+            <input type="radio" name="show" checked={show_ === id} onChange={() => setShow(id)} />
+            <span>{label}</span>
+          </label>
+        ))}
       </div>
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
@@ -114,7 +132,7 @@ export function MuscleExplorer() {
               )}
             </div>
             <p className="small">{MUSCLE_INFO[muscle]}</p>
-            {gym && (
+            {gym && show_ === "train" && (
               <label className="mt-1 flex items-center gap-2 small">
                 <input
                   type="checkbox"
@@ -128,11 +146,22 @@ export function MuscleExplorer() {
             )}
           </div>
 
-          {primary.length === 0 && (
+          {show_ !== "train" && (
+            <div className="flex flex-col gap-2">
+              <p className="muted small">
+                {show_ === "warm-up"
+                  ? "Moving warm-ups for before you train. Do two or three after five minutes of easy cardio."
+                  : "Held stretches for after you train. Breathe slowly and stop short of pain."}
+              </p>
+              <WarmupList items={forMuscle(muscle, show_)} available={available} />
+            </div>
+          )}
+
+          {show_ === "train" && primary.length === 0 && (
             <p className="muted">No exercises for this muscle with the equipment at your gym. Untick the box to see them all.</p>
           )}
 
-          {Object.entries(byPattern).map(([pattern, list]) => (
+          {show_ === "train" && Object.entries(byPattern).map(([pattern, list]) => (
             <div key={pattern} className="flex flex-col gap-2">
               <h4 className="small font-semibold">
                 {PATTERN_INFO[pattern as keyof typeof PATTERN_INFO].name}
@@ -154,7 +183,7 @@ export function MuscleExplorer() {
             </div>
           ))}
 
-          {alsoWorks.length > 0 && (
+          {show_ === "train" && alsoWorks.length > 0 && (
             <details className="panel">
               <summary className="cursor-pointer font-semibold">
                 Also works the {MUSCLE_NAME[muscle].toLowerCase()} <span className="muted font-normal">· {alsoWorks.length}</span>

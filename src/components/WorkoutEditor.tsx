@@ -6,7 +6,7 @@ import { MUSCLE_NAME } from "@/components/ExerciseSheet";
 import { addedExercise, buildEdited, toDraft, type DraftSet } from "@/lib/edit";
 import { EXERCISES, EXERCISES_BY_ID } from "@/lib/exercises";
 import type { Muscle } from "@/lib/types";
-import { weightOptions } from "@/lib/weights";
+import { countOptions, weightOptions } from "@/lib/weights";
 import type { WorkoutLog } from "@/lib/history";
 
 const isHold = (id: string) => Boolean(EXERCISES_BY_ID[id]?.hold);
@@ -97,7 +97,7 @@ export function WorkoutEditor({
                   <span className="muted small w-12 shrink-0">{ex.minutes ? "Time" : `Set ${n + 1}`}</span>
                   {!ex.minutes && !hold && (
                     <select
-                      className="input w-28 min-h-10"
+                      className="input w-[6.25rem] min-h-10 px-2"
                       aria-label={`${name}, set ${n + 1} weight in ${log.unit}`}
                       value={s.weight}
                       onChange={(e) => setSet(i, n, { weight: e.target.value })}
@@ -109,13 +109,19 @@ export function WorkoutEditor({
                       ))}
                     </select>
                   )}
-                  <input
-                    className="input w-16 min-h-10"
-                    inputMode="numeric"
+                  <select
+                    className="input w-[4.25rem] min-h-10 px-2"
                     aria-label={`${name}, set ${n + 1} ${unit}`}
                     value={s.reps}
                     onChange={(e) => setSet(i, n, { reps: e.target.value })}
-                  />
+                  >
+                    {!s.reps && <option value="">–</option>}
+                    {countOptions(ex.minutes ? "minutes" : hold ? "seconds" : "reps", s.reps).map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
                   <span className="muted small">{unit}</span>
                   {!ex.minutes && (
                     <button

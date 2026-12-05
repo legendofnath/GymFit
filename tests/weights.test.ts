@@ -22,3 +22,13 @@ test("body weight exercises start with body weight and offer added load", () => 
   assert.deepEqual(o[0], { value: "", label: "Body weight" });
   assert.equal(o[1].label, "+1 kg");
 });
+
+import { countOptions } from "../src/lib/weights";
+
+test("rep, second and minute pickers, keeping an odd value", () => {
+  assert.equal(countOptions("reps")[0], "1");
+  assert.equal(countOptions("reps").at(-1), "50");
+  assert.equal(countOptions("seconds")[1], "10");
+  assert.ok(countOptions("seconds", "42").includes("42"));
+  assert.ok(countOptions("minutes").includes("90"));
+});

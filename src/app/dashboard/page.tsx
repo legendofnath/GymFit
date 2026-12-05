@@ -28,12 +28,15 @@ import {
 } from "@/lib/history";
 import { ROLE_INFO, STYLE_INFO } from "@/lib/learn";
 import { SPLITS, SPLITS_BY_ID, defaultSplit } from "@/lib/splits";
-import { chooseSplit as saveSplit, discardSession, finishWorkout, startSession, updatePrefs, updateSession } from "@/lib/data";
+import { chooseSplit as saveSplit, discardSession, finishWorkout, rollPlans, saveTemplate, startSession, updatePrefs, updateSession } from "@/lib/data";
 import { heaviestLogged, newRecords, recordToBeat, repsToBeat } from "@/lib/progress";
 import { countOptions, distanceOptions, distanceUnit, pace, weightKind, weightOptions } from "@/lib/weights";
 import { blankEntries, blankSession, isHold } from "@/lib/entries";
 import { describePlates, platesFor } from "@/lib/plates";
 import { weekStart } from "@/lib/week";
+import { resolveAnchors, startingWeight } from "@/lib/startweights";
+import { itemFor, moveItem, toSaved } from "@/lib/custom";
+import { ExercisePicker } from "@/components/ExercisePicker";
 import { GENERAL_WARMUP, routineFor } from "@/lib/warmups";
 import { WarmupList } from "@/components/WarmupList";
 import { InstallCard } from "@/components/DeviceSetup";
@@ -42,7 +45,7 @@ import { keepScreenOn, letScreenSleep, playRestOver, unlockSound } from "@/lib/a
 import { MUSCLE_NAME } from "@/components/ExerciseSheet";
 import { elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "@/lib/session";
 import { currentGym, gymEquipment, useStore, type SetEntry, type Session } from "@/lib/store";
-import type { Goal, Muscle, PlanExercise, Role } from "@/lib/types";
+import type { Feel, Goal, Muscle, PlanExercise, Role } from "@/lib/types";
 
 /** The main muscles of a list of exercises, in order, without cardio. */
 function musclesOf(ids: string[]): Muscle[] {
@@ -124,19 +127,23 @@ function Dashboard() {
   const [dayIndex, setDayIndex] = useState(saved?.day.day_index ?? recommendation.dayIndex);
   const [minutes, setMinutes] = useState(saved?.minutes ?? prefs.session_minutes);
   const [goal, setGoal] = useState<Goal>(saved?.goal ?? prefs.goal);
-  const [start, setStart] = useState(saved?.start ?? nowHHMM);
+  const [startAt, setStartAt] = useState(saved?.start ?? nowHHMM);
   const [notice, setNotice] = useState<string | null>(null);
   const [sheet, setSheet] = useState<string | null>(null);
   const [platesFor_, setPlatesFor] = useState<string | null>(null);
   const [finished, setFinished] = useState<WorkoutLog | null>(null);
   const [records, setRecords] = useState<string[]>([]);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState<false | "generate" | "own" | number>(false);
   // Rest timer: when it ends, which exercise it is for, and the current tick.
   const [rest, setRest] = useState<{ end: number; total: number; name: string } | null>(null);
   const [tick, setTick] = useState(clock);
   const [restOver, setRestOver] = useState(false);
   // 0 means as many exercises as fit the time.
   const [maxExercises, setMaxExercises] = useState(0);
+  const [lighter, setLighter] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [moreFor, setMoreFor] = useState<string | null>(null);
+  const [saveName, setSaveName] = useState<string | null>(null);
   const workoutStarted = saved?.started_at ?? null;
 
   const [finishAt, setFinishAt] = useState("");
@@ -195,7 +202,13 @@ function Dashboard() {
     session_minutes: minutes,
     max_exercises: maxExercises || undefined,
   };
+  const anchors = resolveAnchors(prefs.anchors_kg, state.body, prefs.experience);
+  const start = (id: string) => startingWeight(id, anchors, units);
   const stats = computeStats(state.log, units, now);
+  // Suggest a lighter week after six straight training weeks with no lighter session.
+  const lighterDue = stats.streakWeeks >= 6 && !state.log.some((l) => l.lighter && now - l.finished_at < 6 * 7 * 86400000);
+  // A plan made last week for this week becomes this week's plan.
+  useEffect(() => rollPlans(weekStart(now)), [now]);
   // Today's day in this week's plan, if the plan is for this week.
   const plan = state.plan && state.plan.week_start === weekStart(now) ? state.plan : null;
   const todayWeekday = (new Date(now).getDay() + 6) % 7;
@@ -210,7 +223,7 @@ function Dashboard() {
 
   function generate(force = false) {
     if (!force && doneSets > 0) {
-      setConfirmDiscard(true);
+      setConfirmDiscard("generate");
       return;
     }
     setConfirmDiscard(false);
@@ -219,11 +232,13 @@ function Dashboard() {
       history,
       recent: recentExercises(state.log),
       seed: String(clock()),
+      start,
+      lighter,
     });
     const entries = Object.fromEntries(day.exercises.map((item) => [item.exercise_id, blankEntries(item)]));
     setNotice(null);
     setFinished(null);
-    startSession({ day, gymId: gym.id, goal, minutes, start, entries, started_at: null });
+    startSession({ day, gymId: gym.id, goal, minutes, start: startAt, entries, started_at: null, lighter });
   }
 
   const patchSession = updateSession;
@@ -281,7 +296,7 @@ function Dashboard() {
     if (!saved) return;
     const without = new Set(available);
     for (const r of EXERCISES_BY_ID[exerciseId].requires) without.delete(r);
-    const sub = findSubstitute(saved.day, exerciseId, without, profile, history, String(clock()));
+    const sub = findSubstitute(saved.day, exerciseId, without, profile, history, String(clock()), { start });
     if (!sub) {
       setNotice(`Nothing else here works the same muscle without that equipment. Skip ${EXERCISES_BY_ID[exerciseId].name} today.`);
       return;
@@ -298,6 +313,70 @@ function Dashboard() {
     });
   }
 
+  /** Start an empty workout and pick its exercises. */
+  function buildOwn(force = false) {
+    if (!force && doneSets > 0) {
+      setConfirmDiscard("own");
+      return;
+    }
+    setConfirmDiscard(false);
+    setRest(null);
+    setNotice(null);
+    setFinished(null);
+    startSession({ day: { focus: "My workout", exercises: [] }, gymId: gym.id, goal, minutes, start: startAt, entries: {}, started_at: null });
+    setPicker(true);
+  }
+
+  function addExercise(exerciseId: string) {
+    const item = itemFor(exerciseId, goal, units, history, start);
+    patchSession((s) => ({
+      day: { ...s.day, exercises: [...s.day.exercises, item] },
+      entries: { ...s.entries, [exerciseId]: blankEntries(item) },
+    }));
+    setPicker(false);
+    setNotice(`Added ${EXERCISES_BY_ID[exerciseId].name}.`);
+  }
+
+  function removeExercise(exerciseId: string) {
+    patchSession((s) => {
+      const entries = { ...s.entries };
+      delete entries[exerciseId];
+      const list = s.day.exercises;
+      const i = list.findIndex((e) => e.exercise_id === exerciseId);
+      // The exercise before it can't stay paired with something that's gone.
+      const exercises = list
+        .map((e, k) => (k === i - 1 && e.superset_next && k + 1 === list.length - 1 ? { ...e, superset_next: false } : e))
+        .filter((e) => e.exercise_id !== exerciseId);
+      return { day: { ...s.day, exercises }, entries };
+    });
+    setMoreFor(null);
+  }
+
+  function moveExercise(index: number, by: -1 | 1) {
+    patchSession((s) => ({ day: { ...s.day, exercises: moveItem(s.day.exercises, index, by) } }));
+  }
+
+  function setFeel(exerciseId: string, feel: Feel) {
+    patchSession((s) => ({ feel: { ...s.feel, [exerciseId]: feel } }));
+  }
+
+  /** The key pins are stored under for this workout's split day, if it came from a split. */
+  const pinKey = saved?.day.split !== undefined && saved.day.day_index !== undefined ? `${saved.day.split}:${saved.day.day_index}` : null;
+  const pinnedHere = new Set(pinKey ? (prefs.pins?.[pinKey] ?? []) : []);
+
+  /** Keep an exercise on this split day every week, or stop keeping it. */
+  function togglePin(exerciseId: string) {
+    if (!pinKey) return;
+    const list = prefs.pins?.[pinKey] ?? [];
+    const next = list.includes(exerciseId) ? list.filter((id) => id !== exerciseId) : [...list, exerciseId];
+    updatePrefs({ pins: { ...prefs.pins, [pinKey]: next } });
+    setNotice(
+      list.includes(exerciseId)
+        ? `${EXERCISES_BY_ID[exerciseId].name} is no longer kept on ${saved?.day.focus} days.`
+        : `${EXERCISES_BY_ID[exerciseId].name} will stay on every ${saved?.day.focus} day.`,
+    );
+  }
+
   /** Pair an exercise with the next one as a superset, or split the pair. */
   function toggleSuperset(index: number) {
     patchSession((s) => ({
@@ -306,17 +385,18 @@ function Dashboard() {
   }
 
   /** Load today's planned day from the week plan. */
-  function startPlanned(index: number) {
+  function startPlanned(index: number, force = false) {
     const planned = state.plan?.days[index];
     if (!planned) return;
-    if (doneSets > 0) {
-      setConfirmDiscard(true);
+    if (!force && doneSets > 0) {
+      setConfirmDiscard(index);
       return;
     }
+    setConfirmDiscard(false);
     setRest(null);
     setNotice(null);
     setFinished(null);
-    startSession({ day: planned.day, gymId: gym.id, goal, minutes, start, entries: blankSession(planned.day.exercises), started_at: null, plan_index: index });
+    startSession({ day: planned.day, gymId: gym.id, goal, minutes, start: startAt, entries: blankSession(planned.day.exercises), started_at: null, plan_index: index, plan_week: plan?.week_start ?? null });
   }
 
   function startClock() {
@@ -384,6 +464,7 @@ function Dashboard() {
         reps: item.reps,
         minutes: item.minutes ? Number(saved.entries?.[item.exercise_id]?.[0]?.reps) || item.minutes : null,
         distance: item.minutes ? Number(saved.entries?.[item.exercise_id]?.[0]?.distance) || null : null,
+        ...(saved.feel?.[item.exercise_id] ? { feel: saved.feel[item.exercise_id] } : {}),
         sets: (saved.entries?.[item.exercise_id] ?? [])
           .filter((e) => e.done)
           .map((e) => ({
@@ -409,6 +490,7 @@ function Dashboard() {
       unit: units,
       exercises,
       kcal: estimateKcal(saved.goal, state.body?.weight_kg, duration),
+      ...(saved.lighter ? { lighter: true } : {}),
     };
     setRecords(newRecords(state.log, entry, units));
     finishWorkout(entry);
@@ -558,12 +640,30 @@ function Dashboard() {
             </select>
           </div>
 
+          <div className="flex flex-col gap-1">
+            <label className="flex items-center gap-2 small">
+              <input
+                type="checkbox"
+                className="h-5 w-5"
+                style={{ accentColor: "var(--plate-yellow)" }}
+                checked={lighter}
+                onChange={(e) => setLighter(e.target.checked)}
+              />
+              Lighter session (fewer sets, about 10% less weight)
+            </label>
+            {lighterDue && !lighter && (
+              <p className="muted small">
+                You&apos;ve trained {stats.streakWeeks} weeks in a row. A lighter week now helps you recover and keep progressing.
+              </p>
+            )}
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="field-label" htmlFor="start">
                 Start at
               </label>
-              <input id="start" type="time" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
+              <input id="start" type="time" className="input" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
             </div>
             <div>
               <label className="field-label" htmlFor="goal">
@@ -579,7 +679,7 @@ function Dashboard() {
             </div>
           </div>
 
-          {confirmDiscard ? (
+          {confirmDiscard !== false ? (
             <div className="well flex flex-col gap-3" role="alert">
               <p className="small">
                 You have logged {doneSets === 1 ? "1 set" : `${doneSets} sets`} in this workout. Building a new one
@@ -593,16 +693,28 @@ function Dashboard() {
                 <button
                   className="btn btn-sm"
                   style={{ borderColor: "var(--plate-red)", color: "var(--plate-red)" }}
-                  onClick={() => generate(true)}
+                  onClick={() =>
+                    confirmDiscard === "own" ? buildOwn(true) : typeof confirmDiscard === "number" ? startPlanned(confirmDiscard, true) : generate(true)
+                  }
                 >
-                  Discard and build new
+                  Discard and start new
                 </button>
               </div>
             </div>
           ) : (
-            <button className="btn btn-go w-full" onClick={() => generate()}>
-              {saved ? "Build a new workout" : "Build workout"}
-            </button>
+            <div className="flex flex-col gap-2">
+              <button className="btn btn-go w-full" onClick={() => generate()}>
+                {saved ? "Build a new workout" : "Build workout"}
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button className="btn btn-sm" onClick={() => buildOwn()}>
+                  Build my own
+                </button>
+                <Link href="/workouts" className="btn btn-sm">
+                  My workouts
+                </Link>
+              </div>
+            </div>
           )}
 
           <p className="muted small">
@@ -973,6 +1085,28 @@ function Dashboard() {
                             )}
                           </div>
                         )}
+                        {done && !item.minutes && (
+                          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`How did ${ex.name} feel?`}>
+                            <span className="muted small">How did that feel?</span>
+                            {(
+                              [
+                                ["easy", "Easy"],
+                                ["right", "About right"],
+                                ["hard", "Hard"],
+                              ] as const
+                            ).map(([f, label]) => (
+                              <button
+                                key={f}
+                                className="btn btn-sm"
+                                aria-pressed={saved.feel?.[item.exercise_id] === f}
+                                style={saved.feel?.[item.exercise_id] === f ? { background: "var(--chalk)", color: "var(--iron)" } : undefined}
+                                onClick={() => setFeel(item.exercise_id, f)}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         {load && platesFor_ === item.exercise_id && (
                           <p className="well small" role="status">
                             <strong>{workingWeight} {units}:</strong> {load.bar} {units} bar + {describePlates(load.perSide)} on each side
@@ -980,6 +1114,11 @@ function Dashboard() {
                           </p>
                         )}
                         <div className="mt-1 flex flex-wrap gap-2">
+                          {!item.minutes && (
+                            <button className="btn btn-sm" onClick={() => addSet(item.exercise_id)}>
+                              Add set
+                            </button>
+                          )}
                           {load && (
                             <button
                               className="btn btn-sm"
@@ -989,44 +1128,104 @@ function Dashboard() {
                               Plates
                             </button>
                           )}
-                          {!isLast && (
-                            <button
-                              className="btn btn-sm"
-                              aria-pressed={Boolean(item.superset_next)}
-                              style={item.superset_next ? { borderColor: "var(--plate-blue)", color: "var(--plate-blue)" } : undefined}
-                              onClick={() => toggleSuperset(i)}
-                            >
-                              {item.superset_next ? "Unlink superset" : "Superset with next"}
-                            </button>
-                          )}
-                          {!item.minutes && (
-                            <button className="btn btn-sm" onClick={() => addSet(item.exercise_id)}>
-                              Add set
-                            </button>
-                          )}
                           <button className="btn btn-sm" onClick={() => setSheet(item.exercise_id)}>
                             How to
                           </button>
                           {/* Once a set is logged the exercise is done here; swapping would lose it. */}
                           {!entries.some((e) => e.done) && timer?.exercise_id !== item.exercise_id && (
                             <button className="btn btn-sm" onClick={() => swap(item.exercise_id)}>
-                              {ex.requires.length ? "Equipment taken, swap" : "Swap"}
+                              Swap
                             </button>
                           )}
+                          <button
+                            className="btn btn-sm"
+                            aria-expanded={moreFor === item.exercise_id}
+                            onClick={() => setMoreFor(moreFor === item.exercise_id ? null : item.exercise_id)}
+                          >
+                            More
+                          </button>
                         </div>
+                        {moreFor === item.exercise_id && (
+                          <div className="well flex flex-wrap gap-2" role="group" aria-label={`More for ${ex.name}`}>
+                            {!isLast && (
+                              <button
+                                className="btn btn-sm"
+                                aria-pressed={Boolean(item.superset_next)}
+                                style={item.superset_next ? { borderColor: "var(--plate-blue)", color: "var(--plate-blue)" } : undefined}
+                                onClick={() => toggleSuperset(i)}
+                              >
+                                {item.superset_next ? "Unlink superset" : "Superset with next"}
+                              </button>
+                            )}
+                            {pinKey && (
+                              <button
+                                className="btn btn-sm"
+                                aria-pressed={pinnedHere.has(item.exercise_id)}
+                                style={pinnedHere.has(item.exercise_id) ? { borderColor: "var(--plate-yellow)", color: "var(--plate-yellow)" } : undefined}
+                                onClick={() => togglePin(item.exercise_id)}
+                              >
+                                {pinnedHere.has(item.exercise_id) ? "Kept every week" : "Keep every week"}
+                              </button>
+                            )}
+                            <button className="btn btn-sm" disabled={i === 0} onClick={() => moveExercise(i, -1)}>
+                              Move up
+                            </button>
+                            <button className="btn btn-sm" disabled={isLast} onClick={() => moveExercise(i, 1)}>
+                              Move down
+                            </button>
+                            {!entries.some((e) => e.done) && (
+                              <button className="btn btn-sm" style={{ color: "var(--plate-red)" }} onClick={() => removeExercise(item.exercise_id)}>
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </li>
                   );
                 })}
               </ol>
 
-              <div className="panel flex flex-wrap items-center justify-between gap-3">
-                <p className="muted small">
-                  {doneSets ? `${doneSets} sets logged.` : "Tick Log after each set."} Finishing saves the workout to your history.
-                </p>
-                <button className="btn btn-go" disabled={doneSets === 0} onClick={() => finish()}>
-                  Finish and log workout
-                </button>
+              <button className="btn w-full" onClick={() => setPicker(true)}>
+                {saved.day.exercises.length ? "Add an exercise" : "Add your first exercise"}
+              </button>
+
+              <div className="panel flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="muted small">
+                    {doneSets ? `${doneSets} sets logged.` : "Tick Log after each set."} Finishing saves the workout to your history.
+                  </p>
+                  <button className="btn btn-go" disabled={doneSets === 0} onClick={() => finish()}>
+                    Finish and log workout
+                  </button>
+                </div>
+                {saved.day.exercises.length > 0 &&
+                  (saveName === null ? (
+                    <button className="btn btn-sm self-start" onClick={() => setSaveName(saved.day.focus)}>
+                      Save as my workout
+                    </button>
+                  ) : (
+                    <form
+                      className="flex flex-wrap items-end gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        saveTemplate(toSaved(saveName, saved.day, clock()));
+                        setNotice(`Saved "${saveName.trim() || saved.day.focus}" to My workouts.`);
+                        setSaveName(null);
+                      }}
+                    >
+                      <div>
+                        <label className="field-label" htmlFor="save-name">
+                          Name
+                        </label>
+                        <input id="save-name" className="input" value={saveName} onChange={(e) => setSaveName(e.target.value)} maxLength={40} />
+                      </div>
+                      <button className="btn btn-go btn-sm">Save</button>
+                      <button type="button" className="btn btn-sm" onClick={() => setSaveName(null)}>
+                        Cancel
+                      </button>
+                    </form>
+                  ))}
               </div>
             </>
           )}
@@ -1085,6 +1284,15 @@ function Dashboard() {
             )}
           </div>
         </div>
+      )}
+
+      {picker && saved && (
+        <ExercisePicker
+          available={available}
+          exclude={saved.day.exercises.map((e) => e.exercise_id)}
+          onPick={addExercise}
+          onClose={() => setPicker(false)}
+        />
       )}
 
       {sheet && (

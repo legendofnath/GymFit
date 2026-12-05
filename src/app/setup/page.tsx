@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -13,10 +14,24 @@ import {
   type Preferences,
 } from "@/lib/store";
 import { BackupPanel } from "@/components/BackupPanel";
-import { saveProfile } from "@/lib/data";
+import { saveProfile, updatePrefs } from "@/lib/data";
+import { EXERCISES_BY_ID } from "@/lib/exercises";
 import { GOALS, GOAL_ORDER } from "@/lib/goals";
 import { SPLITS_BY_ID } from "@/lib/splits";
-import type { AvoidTag, Goal, Units } from "@/lib/types";
+import { MUSCLE_NAME } from "@/components/ExerciseSheet";
+import { ANCHOR_NAME, resolveAnchors, type Anchor, type Anchors } from "@/lib/startweights";
+import type { AvoidTag, Goal, Muscle, Units, Variety } from "@/lib/types";
+
+const FOCUS_MUSCLES: Muscle[] = ["chest", "back", "shoulders", "biceps", "triceps", "quads", "hamstrings", "glutes", "calves", "core"];
+const VARIETY: { id: Variety; name: string; detail: string }[] = [
+  { id: "steady", name: "Steady", detail: "The same exercises each week, so you can add weight to them." },
+  { id: "balanced", name: "Balanced", detail: "Main lifts stay the same; smaller exercises rotate." },
+  { id: "fresh", name: "Fresh", detail: "New exercises most sessions." },
+];
+const ANCHOR_RANGE: Record<Units, number[]> = {
+  lb: Array.from({ length: 140 }, (_, i) => 20 + i * 5),
+  kg: Array.from({ length: 140 }, (_, i) => 10 + i * 2.5),
+};
 
 const GOAL_CHOICES = GOAL_ORDER.map((id) => ({ id, name: GOALS[id].name, detail: GOALS[id].detail }));
 
@@ -65,6 +80,14 @@ function SetupForm() {
   const [days, setDays] = useState(savedPrefs?.days_per_week ?? 3);
   const [minutes, setMinutes] = useState(savedPrefs?.session_minutes ?? 60);
   const [avoid, setAvoid] = useState<AvoidTag[]>(savedPrefs?.avoid ?? []);
+  const [focus, setFocus] = useState<Muscle[]>(savedPrefs?.focus ?? []);
+  const [variety, setVariety] = useState<Variety>(savedPrefs?.variety ?? "balanced");
+  const toUnit = (kg: number) => (units === "lb" ? Math.round((kg * 2.20462) / 5) * 5 : Math.round(kg / 2.5) * 2.5);
+  const [anchors, setAnchors] = useState<Partial<Record<Anchor, string>>>(() =>
+    Object.fromEntries(
+      Object.entries(savedPrefs?.anchors_kg ?? {}).map(([k, kg]) => [k, String(toUnit(kg as number))]),
+    ),
+  );
   const [agreed, setAgreed] = useState(editing);
 
   function bodyFromForm(): Body {
@@ -95,6 +118,16 @@ function SetupForm() {
       avoid,
       units,
       split: keepSplit ? savedPrefs?.split : undefined,
+      rest_sound: savedPrefs?.rest_sound,
+      focus,
+      variety,
+      excluded: savedPrefs?.excluded,
+      pins: savedPrefs?.pins,
+      anchors_kg: Object.fromEntries(
+        Object.entries(anchors)
+          .filter(([, v]) => v)
+          .map(([k, v]) => [k, units === "lb" ? lbToKg(Number(v)) : Number(v)]),
+      ) as Anchors,
     };
     saveProfile(bodyFromForm(), prefs);
     router.push(currentGym(state) ? "/dashboard" : "/gym");
@@ -326,6 +359,74 @@ function SetupForm() {
           </div>
 
           <fieldset>
+            <legend className="field-label">Extra work for (optional, up to two)</legend>
+            <div className="choices">
+              {FOCUS_MUSCLES.map((m) => (
+                <label key={m} className="choice">
+                  <input
+                    type="checkbox"
+                    checked={focus.includes(m)}
+                    disabled={!focus.includes(m) && focus.length >= 2}
+                    onChange={(e) => setFocus(e.target.checked ? [...focus, m] : focus.filter((f) => f !== m))}
+                  />
+                  <span>{MUSCLE_NAME[m]}</span>
+                </label>
+              ))}
+            </div>
+            <p className="muted small mt-2">These get one more exercise on days that train them.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend className="field-label">Variety</legend>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {VARIETY.map((v) => (
+                <label key={v.id} className="option">
+                  <input type="radio" name="variety" checked={variety === v.id} onChange={() => setVariety(v.id)} />
+                  <span className="option-body">
+                    <span className="block font-semibold">{v.name}</span>
+                    <span className="muted small mt-1 block">{v.detail}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend className="field-label">Starting weights (optional)</legend>
+            <p className="muted small mb-3">
+              A weight you can lift for about 8 reps. GymFit uses these to suggest weights for every exercise you
+              haven&apos;t logged yet, then follows what you actually lift. Leave any you don&apos;t know; it estimates them.
+            </p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {(Object.keys(ANCHOR_NAME) as Anchor[]).map((a) => {
+                const estimate = toUnit(
+                  resolveAnchors(undefined, { weight_kg: bodyFromForm().weight_kg, sex }, experience)[a],
+                );
+                return (
+                  <div key={a}>
+                    <label className="field-label" htmlFor={`anchor-${a}`}>
+                      {ANCHOR_NAME[a]}
+                    </label>
+                    <select
+                      id={`anchor-${a}`}
+                      className="input"
+                      value={anchors[a] ?? ""}
+                      onChange={(e) => setAnchors({ ...anchors, [a]: e.target.value })}
+                    >
+                      <option value="">Not sure (about {estimate} {units})</option>
+                      {ANCHOR_RANGE[units].map((v) => (
+                        <option key={v} value={String(v)}>
+                          {v} {units}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <fieldset>
             <legend className="field-label">Leave out</legend>
             <div className="choices">
               {AVOID.map((a) => (
@@ -353,7 +454,11 @@ function SetupForm() {
               />
               <span className="small">
                 I understand these workouts are general suggestions, not medical advice, and I
-                train at my own risk.
+                train at my own risk. I&apos;ve read the{" "}
+                <Link href="/legal" className="underline underline-offset-4" target="_blank">
+                  health notice and privacy
+                </Link>
+                .
               </span>
             </label>
           )}
@@ -367,7 +472,60 @@ function SetupForm() {
         </form>
       )}
 
+      {editing && <KeptAndHidden />}
       {editing && <BackupPanel />}
     </div>
+  );
+}
+
+/** Exercises kept on a split day, and exercises never suggested, with a way to undo each. */
+function KeptAndHidden() {
+  const state = useStore();
+  const prefs = state.prefs;
+  if (!prefs) return null;
+  const pins = Object.entries(prefs.pins ?? {}).flatMap(([key, ids]) => {
+    const [splitId, day] = key.split(":");
+    const dayName = SPLITS_BY_ID[splitId]?.days[Number(day)]?.name ?? "a day";
+    return ids.map((id) => ({ key, id, label: `${EXERCISES_BY_ID[id]?.name ?? id} on ${dayName} days` }));
+  });
+  const excluded = prefs.excluded ?? [];
+  if (!pins.length && !excluded.length) return null;
+  return (
+    <section className="panel flex flex-col gap-4">
+      <h2 className="display">Your exercise choices</h2>
+      {pins.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3>Kept every week</h3>
+          <ul className="flex flex-col">
+            {pins.map((p) => (
+              <li key={p.key + p.id} className="flex items-center justify-between gap-3 border-b py-1.5 small" style={{ borderColor: "var(--edge)" }}>
+                <span>{p.label}</span>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => updatePrefs({ pins: { ...prefs.pins, [p.key]: (prefs.pins?.[p.key] ?? []).filter((x) => x !== p.id) } })}
+                >
+                  Stop keeping
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {excluded.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3>Never suggested</h3>
+          <ul className="flex flex-col">
+            {excluded.map((id) => (
+              <li key={id} className="flex items-center justify-between gap-3 border-b py-1.5 small" style={{ borderColor: "var(--edge)" }}>
+                <span>{EXERCISES_BY_ID[id]?.name ?? id}</span>
+                <button className="btn btn-sm" onClick={() => updatePrefs({ excluded: excluded.filter((x) => x !== id) })}>
+                  Suggest again
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }

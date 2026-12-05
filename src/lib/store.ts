@@ -4,7 +4,9 @@ import { useSyncExternalStore } from "react";
 import { SEEDED_GYMS, resolveEquipment, type EquipmentEdits, type GymInfo } from "./gyms";
 import type { WorkoutLog } from "./history";
 import type { WeekPlanState } from "./plan";
-import type { AvoidTag, Goal, PlanDay, Units } from "./types";
+import type { SavedWorkout } from "./custom";
+import type { Anchors } from "./startweights";
+import type { AvoidTag, Feel, Goal, Muscle, PlanDay, Units, Variety } from "./types";
 
 export interface Body {
   age: number | null;
@@ -26,6 +28,18 @@ export interface Preferences {
   split?: string;
   /** Play a sound when rest ends. On unless turned off. */
   rest_sound?: boolean;
+  /** Up to two muscles to give extra work. */
+  focus?: Muscle[];
+  /** How much workouts change week to week. Balanced when unset. */
+  variety?: Variety;
+  /** Exercises never to suggest. */
+  excluded?: string[];
+  /** Exercises kept on a split day, keyed "split:dayIndex". */
+  pins?: Record<string, string[]>;
+  /** Weekdays the member trains, 0 = Monday. */
+  training_days?: number[];
+  /** Benchmark lifts in kg (about 8 reps), for starting weights. */
+  anchors_kg?: Anchors;
 }
 
 export interface State {
@@ -44,8 +58,12 @@ export interface State {
   bodyLog: BodyEntry[];
   /** The week planned ahead, if any. */
   plan: WeekPlanState | null;
+  /** Next week, planned early. */
+  nextPlan?: WeekPlanState | null;
   /** When a backup file was last downloaded. */
   lastBackupAt?: number | null;
+  /** Workouts the member saved to reuse. */
+  templates?: SavedWorkout[];
 }
 
 export interface BodyEntry {
@@ -82,6 +100,12 @@ export interface Session {
   timer?: ExerciseTimer | null;
   /** Index of the week-plan day this workout came from, if any. */
   plan_index?: number | null;
+  /** Monday of the planned week that day belongs to. */
+  plan_week?: number | null;
+  /** How each exercise felt, by exercise id. */
+  feel?: Record<string, Feel>;
+  /** A lighter (deload) session. */
+  lighter?: boolean;
 }
 
 export interface ExerciseTimer {

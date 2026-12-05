@@ -78,9 +78,9 @@ function rule(exerciseId: string): [Anchor, number] | null {
     case "isolation":
       switch (ex.muscle) {
         case "biceps":
-          return ["bench", per(0.14, 0.35, 0.3)];
+          return ["bench", per(0.14, 0.35, 0.3, 0.2)];
         case "triceps":
-          return ["bench", per(0.12, 0.35, 0.3)];
+          return ["bench", per(0.12, 0.35, 0.3, 0.25)];
         case "shoulders":
           return ["ohp", per(0.15, 0.4, 0.4, 0.1)];
         case "chest":

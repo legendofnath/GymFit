@@ -1,6 +1,7 @@
 "use client";
 
 import { DeviceSetup } from "./DeviceSetup";
+import { FeedbackLink } from "./Feedback";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -74,6 +75,18 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
       <main className={`mx-auto w-full max-w-6xl flex-1 px-5 pt-6 ${showNav ? "pb-28 sm:pb-12" : "pb-12"}`}>
         {children}
+        <footer className="muted mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t pt-4 text-sm" style={{ borderColor: "var(--edge)" }}>
+          <FeedbackLink />
+          <Link href="/legal" className="underline underline-offset-4">
+            Health notice and privacy
+          </Link>
+          <Link href="/workouts" className="underline underline-offset-4">
+            My workouts
+          </Link>
+          <Link href="/week" className="underline underline-offset-4">
+            Week plan
+          </Link>
+        </footer>
       </main>
 
       {showNav && (

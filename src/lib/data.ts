@@ -12,6 +12,7 @@
 import type { GymInfo } from "./gyms";
 import { localDate, type WorkoutLog } from "./history";
 import type { WeekPlanState } from "./plan";
+import type { SavedWorkout } from "./custom";
 import { update, type Body, type BodyEntry, type Preferences, type Session, type State } from "./store";
 
 // ---------- profile ----------
@@ -77,18 +78,38 @@ export function discardSession() {
 export function finishWorkout(log: WorkoutLog) {
   update((s) => {
     const i = s.session?.plan_index;
-    const plan =
-      s.plan && i !== null && i !== undefined && s.plan.days[i]
-        ? { ...s.plan, days: s.plan.days.map((d, k) => (k === i ? { ...d, log_id: log.id } : d)) }
-        : s.plan;
-    return { log: [log, ...s.log], session: null, plan };
+    const week = s.session?.plan_week;
+    const mark = (p: WeekPlanState | null | undefined) =>
+      p && i !== null && i !== undefined && p.days[i] && (week === undefined || week === null || p.week_start === week)
+        ? { ...p, days: p.days.map((d, k) => (k === i ? { ...d, log_id: log.id } : d)) }
+        : (p ?? null);
+    return { log: [log, ...s.log], session: null, plan: mark(s.plan), nextPlan: mark(s.nextPlan) };
   });
+}
+
+// ---------- saved workouts ----------
+
+export function saveTemplate(t: SavedWorkout) {
+  update((s) => ({ templates: [t, ...(s.templates ?? []).filter((x) => x.id !== t.id)] }));
+}
+
+export function deleteTemplate(id: string) {
+  update((s) => ({ templates: (s.templates ?? []).filter((x) => x.id !== id) }));
 }
 
 // ---------- week plan ----------
 
 export function savePlan(plan: WeekPlanState | null) {
   update(() => ({ plan }));
+}
+
+export function saveNextPlan(nextPlan: WeekPlanState | null) {
+  update(() => ({ nextPlan }));
+}
+
+/** When a new week starts, the plan made for it becomes this week's plan. */
+export function rollPlans(thisWeek: number) {
+  update((s) => (s.nextPlan && s.nextPlan.week_start === thisWeek ? { plan: s.nextPlan, nextPlan: null } : {}));
 }
 
 // ---------- body weight ----------
@@ -134,7 +155,7 @@ export function restoreWorkout(log: WorkoutLog) {
 const BACKUP_APP = "GymFit";
 const BACKUP_VERSION = 1;
 
-type Saved = Pick<State, "body" | "prefs" | "gymId" | "customGyms" | "edits" | "log"> & Partial<Pick<State, "bodyLog" | "plan">>;
+type Saved = Pick<State, "body" | "prefs" | "gymId" | "customGyms" | "edits" | "log"> & Partial<Pick<State, "bodyLog" | "plan" | "templates">>;
 
 interface Backup {
   app: typeof BACKUP_APP;
@@ -162,6 +183,7 @@ export function exportBackup(state: State, now: number): { filename: string; tex
       log: state.log,
       bodyLog: state.bodyLog,
       plan: state.plan,
+      templates: state.templates ?? [],
     },
   };
   // Local date, so an evening backup is named for today rather than tomorrow in UTC.
@@ -203,6 +225,7 @@ export function readBackup(text: string): { ok: true; data: Saved; workouts: num
     log: validLog,
     bodyLog: Array.isArray(d.bodyLog) ? (d.bodyLog as State["bodyLog"]) : [],
     plan: isObject(d.plan) ? (d.plan as unknown as State["plan"]) : null,
+    templates: Array.isArray(d.templates) ? (d.templates as State["templates"]) : [],
   };
   return { ok: true, data, workouts: validLog.length };
 }

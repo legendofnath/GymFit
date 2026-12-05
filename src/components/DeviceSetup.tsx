@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { askPersistentStorage, isIOS, isStandalone, registerServiceWorker } from "@/lib/device";
+import { watchErrors } from "@/lib/errors";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -10,6 +11,7 @@ const DISMISS_KEY = "gymfit.installCard.dismissed";
 /** Registers offline support once, and asks to keep saved data. Renders nothing. */
 export function DeviceSetup() {
   useEffect(() => {
+    watchErrors();
     registerServiceWorker();
     void askPersistentStorage();
   }, []);

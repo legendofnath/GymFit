@@ -52,3 +52,31 @@ test("planning mid-week places the days from today on", () => {
   assert.deepEqual(weekdaysFrom(3, 2), [2, 3, 5]);
   assert.deepEqual(weekdaysFrom(4, 5), [5, 6]);
 });
+
+import { dayFromSaved, itemFor, moveItem, toSaved } from "../src/lib/custom";
+
+test("a built workout gets sensible sets and reps, saves without weights and restarts with targets", () => {
+  const bench = itemFor("barbell_bench_press", "strength", "lb", {});
+  assert.equal(bench.role, "main");
+  assert.ok(bench.sets >= 3 && bench.reps![1] <= 8);
+  const curl = itemFor("dumbbell_curl", "bodybuilding", "lb", {}, () => 25);
+  assert.equal(curl.role, "accessory");
+  assert.equal(curl.target_weight, 25);
+  const walk = itemFor("treadmill_incline_walk", "general", "lb", {});
+  assert.equal(walk.minutes, 20);
+  const saved = toSaved("Upper A", { focus: "x", exercises: [bench, curl, walk] }, 1);
+  assert.ok(saved.exercises.every((e) => e.target_weight === null));
+  const day = dayFromSaved(saved, "lb", { barbell_bench_press: { weight: 185, hit_top: true } }, () => 30);
+  assert.equal(day.focus, "Upper A");
+  assert.equal(day.exercises[0].target_weight, 190);
+  assert.equal(day.exercises[1].target_weight, 30);
+  assert.deepEqual(moveItem([1, 2, 3], 2, -1), [1, 3, 2]);
+  assert.deepEqual(moveItem([1, 2, 3], 0, -1), [1, 2, 3]);
+});
+
+test("the member's own training days are used, from today on", () => {
+  const p = buildWeekPlan(profile, available, "ppl", 0, 0, "g", {}, 2, [1, 3, 5, 6]);
+  assert.deepEqual(p.days.map((d) => d.weekday), [3, 5, 6]);
+  const next = buildWeekPlan(profile, available, "ppl", 0, 0, "g", {}, 0, [1, 3, 5]);
+  assert.deepEqual(next.days.map((d) => d.weekday), [1, 3, 5]);
+});

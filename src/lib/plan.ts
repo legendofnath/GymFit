@@ -56,9 +56,12 @@ export function buildWeekPlan(
   gymId: string,
   ctx: GeneratorContext = {},
   fromWeekday = 0,
+  chosenDays?: number[],
 ): WeekPlanState {
   const split = SPLITS_BY_ID[splitId];
-  const weekdays = weekdaysFrom(profile.days_per_week, fromWeekday);
+  // The member's own training days, from today on; otherwise spread out.
+  const own = chosenDays?.filter((d) => d >= fromWeekday).sort((a, b) => a - b);
+  const weekdays = own && own.length ? own : weekdaysFrom(profile.days_per_week, fromWeekday);
   const recent = [...(ctx.recent ?? [])];
   const days: PlannedDay[] = weekdays.map((weekday, i) => {
     const day = generateSplitDay(profile, available, splitId, (startDayIndex + i) % split.days.length, { ...ctx, recent, seed: `${ctx.seed ?? ""}${i}` });

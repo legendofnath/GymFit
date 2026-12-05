@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { savePlan, startSession } from "@/lib/data";
+import { rollPlans, saveNextPlan, savePlan, startSession, updatePrefs } from "@/lib/data";
 import { blankSession } from "@/lib/entries";
 import { EXERCISES_BY_ID } from "@/lib/exercises";
 import { estimateMinutes, type GeneratorProfile } from "@/lib/generator";
 import { lastResults, recentExercises, recommendDay } from "@/lib/history";
-import { buildWeekPlan, moveDay, rebuildDay, type WeekPlanState } from "@/lib/plan";
+import { buildWeekPlan, defaultWeekdays, moveDay, rebuildDay, type WeekPlanState } from "@/lib/plan";
+import { resolveAnchors, startingWeight } from "@/lib/startweights";
 import { SPLITS_BY_ID, defaultSplit } from "@/lib/splits";
 import { currentGym, gymEquipment, useStore } from "@/lib/store";
 import { weekStart } from "@/lib/week";
@@ -41,21 +42,36 @@ function Week() {
   const [now] = useState(clock);
   const [open, setOpen] = useState<number | null>(null);
   const [confirm, setConfirm] = useState<null | "week" | { start: number }>(null);
+  const [which, setWhich] = useState<"this" | "next">("this");
 
-  const start = weekStart(now);
-  const todayWeekday = (new Date(now).getDay() + 6) % 7;
+  const thisWeek = weekStart(now);
+  useEffect(() => rollPlans(thisWeek), [thisWeek]);
+  const isNext = which === "next";
+  const start = isNext ? weekStart(thisWeek + 9 * DAY) : thisWeek;
+  const realToday = (new Date(now).getDay() + 6) % 7;
+  // Next week has no "today": every day is still ahead.
+  const todayWeekday = isNext ? -1 : realToday;
   const splitId = prefs.split ?? defaultSplit(prefs.days_per_week, prefs.goal, prefs.experience);
   const split = SPLITS_BY_ID[splitId];
-  const plan = state.plan && state.plan.week_start === start ? state.plan : null;
+  const stored = isNext ? state.nextPlan : state.plan;
+  const plan = stored && stored.week_start === start ? stored : null;
+  const savePlan_ = isNext ? saveNextPlan : savePlan;
   const available = new Set(gymEquipment(state, gym).map((e) => e.id));
   const profile: GeneratorProfile = { ...prefs };
-  const ctx = { history: lastResults(state.log), recent: recentExercises(state.log), seed: String(clock()) };
+  const anchors = resolveAnchors(prefs.anchors_kg, state.body, prefs.experience);
+  const ctx = {
+    history: lastResults(state.log),
+    recent: recentExercises(state.log),
+    seed: String(clock()),
+    start: (id: string) => startingWeight(id, anchors, prefs.units),
+  };
+  const trainingDays = prefs.training_days ?? defaultWeekdays(prefs.days_per_week);
   const doneSets = state.session ? Object.values(state.session.entries ?? {}).reduce((n, l) => n + l.filter((e) => e.done).length, 0) : 0;
 
   function planWeek() {
     const startIndex = recommendDay(splitId, state.log, now).dayIndex;
-    // Planned from today on, so no day starts out in the past.
-    savePlan(buildWeekPlan(profile, available, splitId, startIndex, start, gym.id, ctx, todayWeekday));
+    // This week is planned from today on, so no day starts out in the past.
+    savePlan_(buildWeekPlan(profile, available, splitId, startIndex, start, gym.id, ctx, isNext ? 0 : realToday, trainingDays));
     setConfirm(null);
   }
 
@@ -66,7 +82,7 @@ function Week() {
     plan.days.forEach((d, i) => {
       if (!d.log_id) next = rebuildDay(next, i, profile, available, { ...ctx, seed: `${ctx.seed}${i}` });
     });
-    savePlan(next);
+    savePlan_(next);
     setConfirm(null);
   }
 
@@ -86,6 +102,7 @@ function Week() {
       entries: blankSession(day.exercises),
       started_at: null,
       plan_index: index,
+      plan_week: start,
     });
     router.push("/dashboard");
   }
@@ -103,18 +120,52 @@ function Week() {
         </p>
       </div>
 
+      <div className="choices" role="radiogroup" aria-label="Which week">
+        {(
+          [
+            ["this", "This week"],
+            ["next", "Next week"],
+          ] as const
+        ).map(([id, label]) => (
+          <label key={id} className="choice">
+            <input type="radio" name="which" checked={which === id} onChange={() => { setWhich(id); setOpen(null); setConfirm(null); }} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+
       {!plan ? (
         <section className="panel flex flex-col items-start gap-3">
-          <h2 className="display">No plan for this week yet</h2>
+          <h2 className="display">No plan for {isNext ? "next" : "this"} week yet</h2>
+          <fieldset className="w-full">
+            <legend className="field-label">Days you train</legend>
+            <div className="choices">
+              {WEEKDAYS.map((n, k) => (
+                <label key={k} className="choice">
+                  <input
+                    type="checkbox"
+                    checked={trainingDays.includes(k)}
+                    onChange={(e) =>
+                      updatePrefs({ training_days: e.target.checked ? [...trainingDays, k].sort((a, b) => a - b) : trainingDays.filter((d) => d !== k) })
+                    }
+                  />
+                  <span>{n.slice(0, 3)}</span>
+                </label>
+              ))}
+            </div>
+            {!isNext && trainingDays.some((d) => d < realToday) && (
+              <p className="muted small mt-2">Days earlier this week are skipped; the plan starts today.</p>
+            )}
+          </fieldset>
           <p className="small">
-            {split.name}, {prefs.days_per_week} days a week, {prefs.session_minutes} minutes each, at {gym.name}. Change these in your{" "}
+            {split.name}, {trainingDays.length} {trainingDays.length === 1 ? "day" : "days"} a week, {prefs.session_minutes} minutes each, at {gym.name}. Change these in your{" "}
             <Link href="/setup" className="underline underline-offset-4">
               profile
             </Link>
             .
           </p>
-          <button className="btn btn-go" onClick={planWeek}>
-            Plan this week
+          <button className="btn btn-go" onClick={planWeek} disabled={!trainingDays.length}>
+            Plan {isNext ? "next" : "this"} week
           </button>
         </section>
       ) : (
@@ -216,13 +267,13 @@ function Week() {
                           Start
                         </button>
                       )}
-                      <button className="btn btn-sm" onClick={() => savePlan(rebuildDay(plan, i, profile, available, ctx))}>
+                      <button className="btn btn-sm" onClick={() => savePlan_(rebuildDay(plan, i, profile, available, ctx))}>
                         Rebuild this day
                       </button>
                       <label className="sr-only" htmlFor={`move-${i}`}>
                         Move {planned.day.focus} to another day
                       </label>
-                      <select id={`move-${i}`} className="input w-auto min-h-9 py-1 text-sm" value={wd} onChange={(e) => savePlan(moveDay(plan, i, Number(e.target.value)))}>
+                      <select id={`move-${i}`} className="input w-auto min-h-9 py-1 text-sm" value={wd} onChange={(e) => savePlan_(moveDay(plan, i, Number(e.target.value)))}>
                         {WEEKDAYS.map((n, k) => (
                           <option key={k} value={k}>
                             {k === wd ? `On ${n}` : `Move to ${n}`}

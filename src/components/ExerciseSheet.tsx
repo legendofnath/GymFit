@@ -7,6 +7,7 @@ import { ROLE_INFO } from "@/lib/learn";
 import type { LastResult, Muscle, PlanExercise, Units } from "@/lib/types";
 import { exerciseSessions, personalRecords, progressKind } from "@/lib/progress";
 import { useStore } from "@/lib/store";
+import { updatePrefs } from "@/lib/data";
 import { ProgressChart } from "./Charts";
 import { EquipmentArt } from "./EquipmentArt";
 
@@ -39,7 +40,10 @@ export function ExerciseSheet({
   onClose: () => void;
 }) {
   const ex = EXERCISES_BY_ID[exerciseId];
-  const log = useStore().log;
+  const store = useStore();
+  const log = store.log;
+  const excluded = store.prefs?.excluded ?? [];
+  const isExcluded = excluded.includes(exerciseId);
   const sessions = exerciseSessions(log, exerciseId, units);
   const records = personalRecords(log, exerciseId, units);
   const kind = progressKind(exerciseId, log);
@@ -119,6 +123,19 @@ export function ExerciseSheet({
         </section>
 
         <ExerciseProgress sessions={sessions} records={records} kind={kind} units={units} />
+
+        {store.prefs && (
+          <section className="flex flex-col gap-2">
+            <button
+              className="btn btn-sm self-start"
+              aria-pressed={isExcluded}
+              onClick={() => updatePrefs({ excluded: isExcluded ? excluded.filter((id) => id !== exerciseId) : [...excluded, exerciseId] })}
+            >
+              {isExcluded ? "Suggest this exercise again" : "Don't suggest this exercise"}
+            </button>
+            {isExcluded && <p className="muted small">New workouts won&apos;t include it. You can still add it yourself.</p>}
+          </section>
+        )}
 
         {item && role && (
           <section className="well flex flex-col gap-2">

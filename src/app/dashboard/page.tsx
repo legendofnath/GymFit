@@ -188,7 +188,7 @@ function Dashboard() {
       }
     }, 250);
     return () => clearInterval(timer);
-  }, [rest]);
+  }, [rest, prefs.rest_sound]);
 
   const equipment = gymEquipment(state, gym);
   const available = new Set(equipment.map((item) => item.id));

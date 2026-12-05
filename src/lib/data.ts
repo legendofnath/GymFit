@@ -60,6 +60,11 @@ export function updateSession(change: (session: Session) => Partial<Session>) {
   update((s) => (s.session ? { session: { ...s.session, ...change(s.session) } } : {}));
 }
 
+/** Throw away the workout in progress without logging it. */
+export function discardSession() {
+  update(() => ({ session: null }));
+}
+
 // ---------- finished workouts ----------
 
 /** Archive a finished workout and clear the one in progress. */

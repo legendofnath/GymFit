@@ -128,7 +128,9 @@ function History() {
                             <p className="muted small">
                               {ex.minutes
                                 ? `${ex.sets[0]?.reps ?? ex.minutes} minutes`
-                                : ex.sets.map((s) => `${s.weight ?? "BW"}×${s.reps}`).join(", ")}
+                                : EXERCISES_BY_ID[ex.exercise_id]?.hold
+                                  ? ex.sets.map((s) => `${s.reps * 5}s`).join(", ") + " holds"
+                                  : ex.sets.map((s) => `${s.weight ?? "BW"}×${s.reps}`).join(", ")}
                             </p>
                           </li>
                         ))}

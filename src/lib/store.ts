@@ -54,8 +54,22 @@ export interface Session {
   start: string;
   /** Sets entered so far, per exercise id. */
   entries?: Record<string, SetEntry[]>;
-  /** When the first set was ticked. */
+  /** When the workout clock started (Start workout, or the first set ticked). */
   started_at?: number | null;
+  /** Last time anything was logged or timed. Used to spot a workout left open. */
+  last_active_at?: number | null;
+  /** The exercise timer running for a hold or a cardio piece, if any. */
+  timer?: ExerciseTimer | null;
+}
+
+export interface ExerciseTimer {
+  exercise_id: string;
+  /** Which set row the time goes into. */
+  index: number;
+  started_at: number;
+  /** Counts up for holds (target shown), counts down for cardio. */
+  mode: "up" | "down";
+  target_seconds: number;
 }
 
 // Kept in the browser for now. Accounts and a database replace this in a later step.

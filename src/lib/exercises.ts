@@ -57,6 +57,7 @@ function x(
   return {
     id,
     name,
+    ...(repRange === TIMED ? { hold: true } : {}),
     requires,
     muscle,
     secondary,
@@ -375,7 +376,7 @@ export const EXERCISES: Exercise[] = [
     "Hold something for balance. Lean back as your knees travel forward.",
     "Trying it before you have the knee strength."),
   x("wall_sit", "Wall sit", [], "quads", [], "isolation", "accessory", 1, 1, 1, TIMED, [],
-    "Back against a wall, thighs parallel. Count each 5 seconds as one rep.",
+    "Back against a wall, thighs parallel. Hold for the time shown.",
     "Sitting too high."),
 
   // ---------------- Lunges and single leg ----------------
@@ -494,10 +495,10 @@ export const EXERCISES: Exercise[] = [
 
   // ---------------- Core ----------------
   x("plank", "Plank", [], "core", [], "core", "accessory", 2, 1, 1, TIMED, [],
-    "Elbows under shoulders, body straight. Count each 5 seconds as one rep.",
+    "Elbows under shoulders, body straight. Hold for the time shown.",
     "Hips sagging."),
   x("side_plank", "Side plank", [], "core", [], "core", "accessory", 2, 1, 1, TIMED, [],
-    "Elbow under shoulder, hips high. Count each 5 seconds as one rep, both sides.",
+    "Elbow under shoulder, hips high. Hold for the time shown on each side.",
     "Hips dropping."),
   x("dead_bug", "Dead bug", [], "core", [], "core", "accessory", 2, 1, 1, BW, [],
     "Lower back pressed down. Extend the opposite arm and leg slowly.",

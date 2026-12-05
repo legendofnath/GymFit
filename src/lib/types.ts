@@ -66,8 +66,10 @@ export interface Exercise {
   fatigue: 1 | 2 | 3;
   /** 1 beginner, 2 intermediate, 3 advanced */
   difficulty: 1 | 2 | 3;
-  /** Rep range this exercise is suited to. */
+  /** Rep range this exercise is suited to. For holds, one rep is 5 seconds. */
   repRange: [number, number];
+  /** Held for time (plank, wall sit) rather than counted in reps. */
+  hold?: boolean;
   avoid: AvoidTag[];
   cues: string;
   /** The most common mistake. */

@@ -11,7 +11,6 @@ import {
   STYLE_FOR_GOAL,
   estimateMinutes,
   findSubstitute,
-  trimToFit,
   generateSplitDay,
   type GeneratorProfile,
 } from "@/lib/generator";
@@ -29,7 +28,8 @@ import {
 } from "@/lib/history";
 import { ROLE_INFO, STYLE_INFO } from "@/lib/learn";
 import { SPLITS, SPLITS_BY_ID, defaultSplit } from "@/lib/splits";
-import { chooseSplit as saveSplit, finishWorkout, startSession, updateSession } from "@/lib/data";
+import { chooseSplit as saveSplit, discardSession, finishWorkout, startSession, updateSession } from "@/lib/data";
+import { elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "@/lib/session";
 import { currentGym, gymEquipment, useStore, type SetEntry, type Session } from "@/lib/store";
 import type { Goal, PlanExercise, Role } from "@/lib/types";
 
@@ -63,24 +63,35 @@ function clockTime(hhmm: string, add: number): string {
   });
 }
 
-/** 95 -> "1:35" */
+/** 95 -> "1:35", 3725 -> "1:02:05" */
 function formatClock(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const ss = String(seconds % 60).padStart(2, "0");
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}:${ss}`;
+  return `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}:${ss}`;
 }
 
 function itemMinutes(item: PlanExercise): number {
   return item.minutes ?? (item.sets * (45 + item.rest_seconds) + 60) / 60;
 }
 
+/** Holds are logged in seconds; one rep of a hold is 5 seconds. */
+const isHold = (exerciseId: string) => Boolean(EXERCISES_BY_ID[exerciseId]?.hold);
+
 function blankEntries(item: PlanExercise, units: string): SetEntry[] {
   void units;
   const weight = item.target_weight === null ? "" : String(item.target_weight);
+  const hold = isHold(item.exercise_id);
   return Array.from({ length: item.minutes ? 1 : item.sets }, () => ({
     weight,
-    reps: item.minutes ? String(item.minutes) : item.reps ? String(item.reps[1]) : "",
+    reps: item.minutes ? String(item.minutes) : item.reps ? String(item.reps[1] * (hold ? 5 : 1)) : "",
     done: false,
   }));
 }
+
+const hhmmOf = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
 
 export default function DashboardPage() {
   const state = useStore();
@@ -124,12 +135,22 @@ function Dashboard() {
   const [maxExercises, setMaxExercises] = useState(0);
   const workoutStarted = saved?.started_at ?? null;
 
-  // The workout clock ticks once a second while a workout is running.
+  const [finishAt, setFinishAt] = useState("");
+  const [finishError, setFinishError] = useState<string | null>(null);
+
+  // The workout clock and any exercise timer tick while a workout is running.
   useEffect(() => {
     if (!workoutStarted) return;
-    const timer = setInterval(() => setTick(clock()), 1000);
+    const timer = setInterval(() => setTick(clock()), 500);
     return () => clearInterval(timer);
   }, [workoutStarted]);
+
+  // An exercise timer that runs out (cardio) or is left running (a hold) logs itself.
+  const runningTimerEnd = saved ? timerEnd(saved) : null;
+  useEffect(() => {
+    if (runningTimerEnd !== null && tick >= runningTimerEnd) stopTimer(runningTimerEnd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick, runningTimerEnd]);
 
   useEffect(() => {
     if (!rest) return;
@@ -191,11 +212,11 @@ function Dashboard() {
     return item ? blankEntries(item, units) : [];
   }
 
-  function setEntry(exerciseId: string, index: number, patch: Partial<SetEntry>) {
+  function setEntry(exerciseId: string, index: number, patch: Partial<SetEntry>, when = clock()) {
     if (patch.done) {
       const item = saved?.day.exercises.find((e) => e.exercise_id === exerciseId);
-      if (item && !item.minutes && item.rest_seconds > 0) {
-        const t = clock();
+      if (item && !item.minutes && item.rest_seconds > 0 && clock() - when < item.rest_seconds * 1000) {
+        const t = when;
         setTick(t);
         setRestOver(false);
         setRest({ end: t + item.rest_seconds * 1000, total: item.rest_seconds, name: EXERCISES_BY_ID[exerciseId].name });
@@ -210,7 +231,8 @@ function Dashboard() {
       }
       return {
         entries: { ...s.entries, [exerciseId]: list },
-        started_at: s.started_at ?? (patch.done ? clock() : null),
+        started_at: s.started_at ?? (patch.done ? when : null),
+        last_active_at: patch.done ? when : s.last_active_at,
       };
     });
   }
@@ -247,53 +269,60 @@ function Dashboard() {
   function startClock() {
     const t = clock();
     setTick(t);
-    patchSession((s) => ({ started_at: s.started_at ?? t }));
+    patchSession((s) => ({ started_at: s.started_at ?? t, last_active_at: t }));
   }
 
-  /** Trim the exercises not yet started so the workout ends at its planned time. */
-  function trimRest() {
-    if (!saved || !saved.started_at) return;
-    const now = clock();
-    const keep = new Set(
-      saved.day.exercises.filter((it) => entriesFor(saved, it.exercise_id).some((e) => e.done)).map((it) => it.exercise_id),
-    );
-    // Time still owed to exercises already under way.
-    const owed = saved.day.exercises
-      .filter((it) => keep.has(it.exercise_id))
-      .reduce((sum, it) => {
-        const list = entriesFor(saved, it.exercise_id);
-        const left = list.filter((e) => !e.done).length / Math.max(1, list.length);
-        return sum + left * itemMinutes(it) * 60;
-      }, 0);
-    const plannedEnd = saved.started_at + total * 60000;
-    const secondsLeft = (plannedEnd - now) / 1000 - owed;
-    const before = saved.day.exercises;
-    const after = trimToFit(before, secondsLeft, keep);
-    const dropped = before.filter((b) => !after.some((a) => a.exercise_id === b.exercise_id));
-    const setsCut = after.reduce((n, a) => n + Math.max(0, (before.find((b) => b.exercise_id === a.exercise_id)?.sets ?? a.sets) - a.sets), 0);
-    if (!dropped.length && !setsCut) {
-      setNotice("Nothing left to trim without cutting main lifts. Keep rests short to catch up.");
+  /** Start the timer on a hold or a cardio piece. Cardio counts down, holds count up. */
+  function startTimer(item: PlanExercise, index: number) {
+    if (!saved) return;
+    const t = clock();
+    const entry = entriesFor(saved, item.exercise_id)[index];
+    const target = item.minutes
+      ? item.minutes * 60
+      : Number(entry?.reps) || (item.reps ? item.reps[1] * 5 : 30);
+    setTick(t);
+    setRest(null);
+    patchSession((s) => ({
+      started_at: s.started_at ?? t,
+      last_active_at: t,
+      timer: { exercise_id: item.exercise_id, index, started_at: t, mode: item.minutes ? "down" : "up", target_seconds: target },
+    }));
+  }
+
+  /** Stop the running timer and log the time it ran. */
+  function stopTimer(at = clock()) {
+    const t = saved?.timer;
+    if (!t) return;
+    const seconds = Math.max(1, Math.round((at - t.started_at) / 1000));
+    const value = t.mode === "down" ? String(Math.max(1, Math.round(seconds / 60))) : String(seconds);
+    patchSession(() => ({ timer: null }));
+    setEntry(t.exercise_id, t.index, { reps: value, done: true }, at);
+  }
+
+  function cancelTimer() {
+    patchSession(() => ({ timer: null }));
+  }
+
+  /** The member came back to a workout left open and is still training. */
+  function stillTraining() {
+    const t = clock();
+    setTick(t);
+    patchSession(() => ({ last_active_at: t }));
+  }
+
+  function finishAtTyped() {
+    if (!saved?.started_at) return;
+    const t = finishTimeFrom(finishAt || hhmmOf(lastActive(saved)!), saved.started_at, clock());
+    if (t === null) {
+      setFinishError("Pick a time after the workout started and not later than now.");
       return;
     }
-    patchSession((s) => {
-      const entries = { ...s.entries };
-      for (const d of dropped) delete entries[d.exercise_id];
-      for (const a of after) {
-        const list = entriesFor(s, a.exercise_id);
-        if (!a.minutes && list.length > a.sets) entries[a.exercise_id] = list.slice(0, Math.max(a.sets, list.filter((e) => e.done).length));
-      }
-      return { day: { ...s.day, exercises: after }, entries };
-    });
-    const parts = [
-      dropped.length ? `dropped ${dropped.map((d) => EXERCISES_BY_ID[d.exercise_id].name).join(", ")}` : "",
-      setsCut ? `cut ${setsCut} ${setsCut === 1 ? "set" : "sets"}` : "",
-    ].filter(Boolean);
-    setNotice(`Trimmed to finish on time: ${parts.join(" and ")}.`);
+    setFinishError(null);
+    finish(t);
   }
 
-  function finish() {
+  function finish(end = clock()) {
     if (!saved) return;
-    const end = clock();
     const exercises = saved.day.exercises
       .map((item) => ({
         exercise_id: item.exercise_id,
@@ -302,7 +331,11 @@ function Dashboard() {
         minutes: item.minutes,
         sets: (saved.entries?.[item.exercise_id] ?? [])
           .filter((e) => e.done)
-          .map((e) => ({ weight: e.weight.trim() === "" ? null : Number(e.weight) || null, reps: Number(e.reps) || 0 })),
+          .map((e) => ({
+            weight: e.weight.trim() === "" ? null : Number(e.weight) || null,
+            // Holds are entered in seconds and saved as 5-second reps, so progression still works.
+            reps: isHold(item.exercise_id) && !item.minutes ? Math.max(1, Math.round((Number(e.reps) || 0) / 5)) : Number(e.reps) || 0,
+          })),
       }))
       .filter((ex) => ex.sets.length > 0);
     const actual = saved.started_at ? Math.round((end - saved.started_at) / 60000) : 0;
@@ -337,28 +370,8 @@ function Dashboard() {
     elapsed += itemMinutes(item);
     return at;
   });
-  // Pace: where the clock says you are against where the plan says you should be.
-  const pace = (() => {
-    if (!saved || !saved.started_at || !timeline) return null;
-    const elapsed = Math.max(0, (tick - saved.started_at) / 60000);
-    const current = saved.day.exercises.findIndex((it) => !entriesFor(saved, it.exercise_id).every((e) => e.done));
-    let planned = total;
-    if (current >= 0) {
-      const it = saved.day.exercises[current];
-      const list = entriesFor(saved, it.exercise_id);
-      planned = timeline[current] + (list.filter((e) => e.done).length / Math.max(1, list.length)) * itemMinutes(it);
-    }
-    // During the warm-up, before the first set, you can't be ahead yet.
-    const warmingUp = current === 0 && !entriesFor(saved, saved.day.exercises[0].exercise_id).some((e) => e.done);
-    const behind = warmingUp ? Math.max(0, elapsed - planned) : elapsed - planned;
-    return {
-      elapsed,
-      behind,
-      current,
-      plannedEnd: saved.started_at + total * 60000,
-      projectedEnd: tick + Math.max(0, total - planned) * 60000,
-    };
-  })();
+  const leftOpen = saved ? isLeftOpen(saved, tick) : false;
+  const lastAt = saved ? lastActive(saved) : null;
   // Once the workout clock runs, the schedule follows the real start time.
   const startHHMM = saved?.started_at
     ? (() => {
@@ -593,48 +606,68 @@ function Dashboard() {
                 </div>
                 {!saved.started_at ? (
                   <div className="well flex flex-wrap items-center justify-between gap-3">
-                    <p className="small">Start the clock when you begin your warm-up to keep pace with the plan.</p>
+                    <p className="small">Start the clock when you begin your warm-up.</p>
                     <button className="btn btn-go btn-sm" onClick={startClock}>
                       Start workout
                     </button>
                   </div>
-                ) : (
-                  pace && (
-                    <div className="well flex flex-col gap-3" aria-live="off">
-                      <div className="flex flex-wrap items-end justify-between gap-4">
-                        <div>
-                          <p className="muted small">Workout clock</p>
-                          <p className="num text-4xl">{formatClock(Math.floor(pace.elapsed * 60))}</p>
-                        </div>
-                        <div className="text-right">
-                          <p
-                            className="font-semibold"
-                            style={{ color: pace.behind > 2 ? "var(--plate-red)" : pace.behind < -2 ? "var(--plate-green)" : "var(--chalk)" }}
-                          >
-                            {Math.abs(pace.behind) <= 2
-                              ? "On pace"
-                              : pace.behind > 0
-                                ? `${Math.round(pace.behind)} min behind`
-                                : `${Math.round(-pace.behind)} min ahead`}
-                          </p>
-                          <p className="muted small">
-                            Planned finish {at(pace.plannedEnd)} · at this pace {at(pace.projectedEnd)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="meter" aria-hidden>
-                        <span style={{ width: `${Math.min(100, (pace.elapsed / Math.max(1, total)) * 100)}%`, "--meter-color": pace.behind > 2 ? "var(--plate-red)" : "var(--plate-yellow)" } as React.CSSProperties} />
-                      </div>
-                      {pace.behind > 5 && (
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="small">Running long. Trim the exercises you haven&apos;t started so you finish on time?</p>
-                          <button className="btn btn-sm" onClick={trimRest}>
-                            Trim to finish on time
+                ) : leftOpen && lastAt ? (
+                  <div className="well flex flex-col gap-3" role="alert" style={{ outline: "1.5px solid var(--plate-yellow)" }}>
+                    <div>
+                      <p className="font-semibold">Did you forget to finish?</p>
+                      <p className="small muted">
+                        Nothing has been logged since {at(lastAt)}, so the clock stopped at{" "}
+                        <span className="num">{formatClock(elapsedSeconds(saved, tick))}</span>.
+                      </p>
+                    </div>
+                    {doneSets > 0 ? (
+                      <>
+                        <div className="flex flex-wrap gap-2">
+                          <button className="btn btn-go btn-sm" onClick={() => finish(lastAt)}>
+                            Finish at {at(lastAt)}
+                          </button>
+                          <button className="btn btn-sm" onClick={stillTraining}>
+                            I&apos;m still training
                           </button>
                         </div>
-                      )}
+                        <div className="flex flex-wrap items-end gap-2">
+                          <div>
+                            <label className="field-label" htmlFor="finish-at">
+                              Or enter when you finished
+                            </label>
+                            <input
+                              id="finish-at"
+                              type="time"
+                              className="input"
+                              value={finishAt || hhmmOf(lastAt)}
+                              onChange={(e) => setFinishAt(e.target.value)}
+                            />
+                          </div>
+                          <button className="btn btn-sm" onClick={finishAtTyped}>
+                            Finish at this time
+                          </button>
+                        </div>
+                        {finishError && <p className="small" style={{ color: "var(--plate-red)" }}>{finishError}</p>}
+                      </>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        <button className="btn btn-sm" style={{ borderColor: "var(--plate-red)", color: "var(--plate-red)" }} onClick={discardSession}>
+                          Nothing logged, discard it
+                        </button>
+                        <button className="btn btn-sm" onClick={stillTraining}>
+                          I&apos;m still training
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="well flex flex-wrap items-end justify-between gap-4" aria-live="off">
+                    <div>
+                      <p className="muted small">Elapsed</p>
+                      <p className="num text-4xl">{formatClock(elapsedSeconds(saved, tick))}</p>
                     </div>
-                  )
+                    <p className="muted small">Started {at(saved.started_at)}</p>
+                  </div>
                 )}
                 {style && (
                   <p className="small muted">
@@ -659,8 +692,9 @@ function Dashboard() {
                   const entries = entriesFor(saved, item.exercise_id);
                   const role = item.role ?? "accessory";
                   const done = entries.length > 0 && entries.every((e) => e.done);
-                  const isCurrent = pace?.current === i;
-                  const moveOnBy = saved.started_at ? at(saved.started_at + (timeline![i] + itemMinutes(item)) * 60000) : null;
+                  const hold = Boolean(ex.hold) && !item.minutes;
+                  const timed = hold || Boolean(item.minutes);
+                  const timer = saved.timer;
                   return (
                     <li key={item.exercise_id} className="panel flex flex-col gap-3 p-4" style={done ? { outline: "1.5px solid var(--plate-green)" } : undefined}>
                       <div className="flex items-start gap-3 sm:gap-4">
@@ -677,9 +711,6 @@ function Dashboard() {
                             <span className="tag-dot" style={{ color: ROLE_COLOR[role] }} />
                             {ROLE_INFO[role].name}
                             {item.swapped_from && <span className="muted"> · swapped in</span>}
-                            {isCurrent && moveOnBy && (
-                              <span style={{ color: "var(--plate-yellow)" }}> · now, move on by {moveOnBy}</span>
-                            )}
                           </p>
                           <h3>
                             <button className="text-left underline decoration-[var(--edge)] underline-offset-4" onClick={() => setSheet(item.exercise_id)}>
@@ -689,7 +720,9 @@ function Dashboard() {
                           <p className="muted small">
                             {item.minutes
                               ? `${item.minutes} minutes`
-                              : `${item.sets} × ${item.reps![0] === item.reps![1] ? item.reps![0] : `${item.reps![0]}–${item.reps![1]}`} reps · rest ${item.rest_seconds >= 120 ? `${item.rest_seconds / 60} min` : `${item.rest_seconds}s`}`}
+                              : hold
+                                ? `${item.sets} × ${item.reps![0] * 5}–${item.reps![1] * 5} sec hold · rest ${item.rest_seconds}s`
+                                : `${item.sets} × ${item.reps![0] === item.reps![1] ? item.reps![0] : `${item.reps![0]}–${item.reps![1]}`} reps · rest ${item.rest_seconds >= 120 ? `${item.rest_seconds / 60} min` : `${item.rest_seconds}s`}`}
                             {item.target_weight !== null && ` · target ${item.target_weight} ${units}`}
                           </p>
                         </div>
@@ -700,32 +733,65 @@ function Dashboard() {
                         {entries.map((entry, n) => (
                           <div key={n} className="flex items-center gap-2">
                             <span className="muted small w-12 shrink-0">{item.minutes ? "Time" : `Set ${n + 1}`}</span>
-                            {!item.minutes && (
-                              <input
-                                className="input w-24 min-h-10"
-                                inputMode="decimal"
-                                aria-label={`Set ${n + 1} weight in ${units}`}
-                                placeholder={ex.requires.length ? units : "BW"}
-                                value={entry.weight}
-                                onChange={(e) => setEntry(item.exercise_id, n, { weight: e.target.value })}
-                              />
+                            {timer && timer.exercise_id === item.exercise_id && timer.index === n ? (
+                              <>
+                                <span className="num text-3xl" role="timer" aria-live="off">
+                                  {formatClock(
+                                    timer.mode === "down"
+                                      ? Math.max(0, Math.ceil((timer.started_at + timer.target_seconds * 1000 - tick) / 1000))
+                                      : Math.max(0, Math.floor((tick - timer.started_at) / 1000)),
+                                  )}
+                                </span>
+                                <span className="muted small">
+                                  {timer.mode === "down" ? "left" : `of ${formatClock(timer.target_seconds)}`}
+                                </span>
+                                <button className="btn btn-sm ml-auto" onClick={cancelTimer}>
+                                  Cancel
+                                </button>
+                                <button className="btn btn-go btn-sm" aria-label="Stop and log" onClick={() => stopTimer()}>
+                                  Stop
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                {!item.minutes && !hold && (
+                                  <input
+                                    className="input w-24 min-h-10"
+                                    inputMode="decimal"
+                                    aria-label={`Set ${n + 1} weight in ${units}`}
+                                    placeholder={ex.requires.length ? units : "BW"}
+                                    value={entry.weight}
+                                    onChange={(e) => setEntry(item.exercise_id, n, { weight: e.target.value })}
+                                  />
+                                )}
+                                <input
+                                  className="input w-20 min-h-10"
+                                  inputMode="numeric"
+                                  aria-label={item.minutes ? "Minutes" : hold ? `Set ${n + 1} seconds` : `Set ${n + 1} reps`}
+                                  value={entry.reps}
+                                  onChange={(e) => setEntry(item.exercise_id, n, { reps: e.target.value })}
+                                />
+                                <span className="muted small">{item.minutes ? "min" : hold ? "sec" : "reps"}</span>
+                                {timed && !entry.done && (
+                                  <button
+                                    className="btn btn-sm ml-auto"
+                                    disabled={Boolean(timer)}
+                                    aria-label={`Start timer for ${ex.name}${item.minutes ? "" : `, set ${n + 1}`}`}
+                                    onClick={() => startTimer(item, n)}
+                                  >
+                                    Timer
+                                  </button>
+                                )}
+                                <button
+                                  className={`btn btn-sm ${timed && !entry.done ? "" : "ml-auto"}`}
+                                  aria-pressed={entry.done}
+                                  style={entry.done ? { background: "var(--plate-green)", borderColor: "var(--plate-green)", color: "var(--iron)" } : undefined}
+                                  onClick={() => setEntry(item.exercise_id, n, { done: !entry.done })}
+                                >
+                                  {entry.done ? "Done" : "Log"}
+                                </button>
+                              </>
                             )}
-                            <input
-                              className="input w-20 min-h-10"
-                              inputMode="numeric"
-                              aria-label={item.minutes ? "Minutes" : `Set ${n + 1} reps`}
-                              value={entry.reps}
-                              onChange={(e) => setEntry(item.exercise_id, n, { reps: e.target.value })}
-                            />
-                            <span className="muted small">{item.minutes ? "min" : "reps"}</span>
-                            <button
-                              className="btn btn-sm ml-auto"
-                              aria-pressed={entry.done}
-                              style={entry.done ? { background: "var(--plate-green)", borderColor: "var(--plate-green)", color: "var(--iron)" } : undefined}
-                              onClick={() => setEntry(item.exercise_id, n, { done: !entry.done })}
-                            >
-                              {entry.done ? "Done" : "Log"}
-                            </button>
                           </div>
                         ))}
                         <div className="mt-1 flex flex-wrap gap-2">
@@ -738,7 +804,7 @@ function Dashboard() {
                             How to
                           </button>
                           {/* Once a set is logged the exercise is done here; swapping would lose it. */}
-                          {!entries.some((e) => e.done) && (
+                          {!entries.some((e) => e.done) && timer?.exercise_id !== item.exercise_id && (
                             <button className="btn btn-sm" onClick={() => swap(item.exercise_id)}>
                               {ex.requires.length ? "Equipment taken, swap" : "Swap"}
                             </button>
@@ -754,7 +820,7 @@ function Dashboard() {
                 <p className="muted small">
                   {doneSets ? `${doneSets} sets logged.` : "Tick Log after each set."} Finishing saves the workout to your history.
                 </p>
-                <button className="btn btn-go" disabled={doneSets === 0} onClick={finish}>
+                <button className="btn btn-go" disabled={doneSets === 0} onClick={() => finish()}>
                   Finish and log workout
                 </button>
               </div>

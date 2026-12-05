@@ -69,6 +69,17 @@ function History() {
         </div>
       ) : (
         <>
+          {logs.length >= 5 && (!state.lastBackupAt || now - state.lastBackupAt > 30 * 86400000) && (
+            <p className="well small">
+              Your workouts are saved only on this phone.{" "}
+              {state.lastBackupAt ? "Your last backup was over a month ago. " : "You haven't made a backup yet. "}
+              <Link href="/setup" className="underline underline-offset-4">
+                Download a backup
+              </Link>{" "}
+              so a lost or reset phone doesn&apos;t lose them.
+            </p>
+          )}
+
           <WeekOverview logs={logs} units={units} goal={state.prefs?.goal ?? "bodybuilding"} now={now} />
 
           <h2 className="display">Last 30 days</h2>

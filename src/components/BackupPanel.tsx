@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { exportBackup, readBackup, restoreBackup } from "@/lib/data";
+import { exportBackup, markBackedUp, readBackup, restoreBackup } from "@/lib/data";
 import { useStore } from "@/lib/store";
 
 type Pending = Extract<ReturnType<typeof readBackup>, { ok: true }>;
@@ -15,6 +15,7 @@ export function BackupPanel() {
 
   function download() {
     const { filename, text } = exportBackup(state, Date.now());
+    markBackedUp(Date.now());
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;

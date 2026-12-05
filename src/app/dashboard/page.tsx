@@ -28,7 +28,7 @@ import {
 } from "@/lib/history";
 import { ROLE_INFO, STYLE_INFO } from "@/lib/learn";
 import { SPLITS, SPLITS_BY_ID, defaultSplit } from "@/lib/splits";
-import { chooseSplit as saveSplit, discardSession, finishWorkout, startSession, updateSession } from "@/lib/data";
+import { chooseSplit as saveSplit, discardSession, finishWorkout, startSession, updatePrefs, updateSession } from "@/lib/data";
 import { heaviestLogged, newRecords, recordToBeat, repsToBeat } from "@/lib/progress";
 import { countOptions, distanceOptions, distanceUnit, pace, weightKind, weightOptions } from "@/lib/weights";
 import { blankEntries, blankSession, isHold } from "@/lib/entries";
@@ -36,6 +36,8 @@ import { describePlates, platesFor } from "@/lib/plates";
 import { weekStart } from "@/lib/week";
 import { GENERAL_WARMUP, routineFor } from "@/lib/warmups";
 import { WarmupList } from "@/components/WarmupList";
+import { InstallCard } from "@/components/DeviceSetup";
+import { keepScreenOn, letScreenSleep, playRestOver, unlockSound } from "@/lib/alerts";
 import { MUSCLE_NAME } from "@/components/ExerciseSheet";
 import { elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "@/lib/session";
 import { currentGym, gymEquipment, useStore, type SetEntry, type Session } from "@/lib/store";
@@ -151,6 +153,20 @@ function Dashboard() {
     return () => clearInterval(timer);
   }, [workoutStarted]);
 
+  // Keep the screen on while a workout is running, so the phone doesn't lock and pause the timers.
+  useEffect(() => {
+    if (!workoutStarted) return;
+    void keepScreenOn();
+    const again = () => {
+      if (document.visibilityState === "visible") void keepScreenOn();
+    };
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      void letScreenSleep();
+    };
+  }, [workoutStarted]);
+
   // An exercise timer left running stops and logs itself.
   const runningTimerEnd = saved ? timerEnd(saved) : null;
   useEffect(() => {
@@ -164,7 +180,8 @@ function Dashboard() {
       const t = clock();
       setTick(t);
       if (t >= rest.end) {
-        navigator.vibrate?.([200, 100, 200]);
+        if (prefs.rest_sound !== false) playRestOver();
+        else navigator.vibrate?.([200, 100, 200]);
         setRest(null);
         setRestOver(true);
         setTimeout(() => setRestOver(false), 4000);
@@ -224,6 +241,7 @@ function Dashboard() {
   }
 
   function setEntry(exerciseId: string, index: number, patch: Partial<SetEntry>, when = clock()) {
+    if (patch.done) unlockSound();
     if (patch.done && saved) {
       const weight = Number(entriesFor(saved, exerciseId)[index]?.weight) || 0;
       const best = heaviestLogged(state.log, exerciseId, units);
@@ -308,6 +326,7 @@ function Dashboard() {
   function startClock() {
     const t = clock();
     setTick(t);
+    unlockSound();
     patchSession((s) => ({ started_at: s.started_at ?? t, last_active_at: t }));
   }
 
@@ -431,6 +450,8 @@ function Dashboard() {
         <p className="muted">{gym.name}</p>
         <h1 className="display">{saved ? saved.day.focus : "Today's workout"}</h1>
       </div>
+
+      <InstallCard />
 
       {/* Statistics */}
       <section aria-label="Your training" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -1049,6 +1070,18 @@ function Dashboard() {
                 </button>
                 <button className="btn btn-sm" onClick={() => setRest(null)}>
                   Skip
+                </button>
+                <button
+                  className="btn btn-sm px-3"
+                  aria-pressed={prefs.rest_sound !== false}
+                  aria-label={prefs.rest_sound !== false ? "Sound on. Turn off the end-of-rest sound" : "Sound off. Turn on the end-of-rest sound"}
+                  title="End-of-rest sound"
+                  onClick={() => {
+                    unlockSound();
+                    updatePrefs({ rest_sound: prefs.rest_sound === false });
+                  }}
+                >
+                  {prefs.rest_sound !== false ? "Sound" : "Muted"}
                 </button>
               </>
             ) : (

@@ -10,7 +10,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "GymFit",
   description: "Workouts built from the equipment at your gym.",
-  appleWebApp: { capable: true, title: "GymFit" },
+  appleWebApp: { capable: true, title: "GymFit", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

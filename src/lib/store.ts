@@ -24,6 +24,8 @@ export interface Preferences {
   units: Units;
   /** Training split id; a default is picked from days per week and goal when unset. */
   split?: string;
+  /** Play a sound when rest ends. On unless turned off. */
+  rest_sound?: boolean;
 }
 
 export interface State {
@@ -42,6 +44,8 @@ export interface State {
   bodyLog: BodyEntry[];
   /** The week planned ahead, if any. */
   plan: WeekPlanState | null;
+  /** When a backup file was last downloaded. */
+  lastBackupAt?: number | null;
 }
 
 export interface BodyEntry {

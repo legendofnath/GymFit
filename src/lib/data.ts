@@ -20,6 +20,11 @@ export function saveProfile(body: Body, prefs: Preferences) {
   update(() => ({ body, prefs }));
 }
 
+/** Change some preferences, keeping the rest. */
+export function updatePrefs(patch: Partial<Preferences>) {
+  update((s) => (s.prefs ? { prefs: { ...s.prefs, ...patch } } : {}));
+}
+
 export function chooseSplit(splitId: string) {
   update((s) => (s.prefs ? { prefs: { ...s.prefs, split: splitId } } : {}));
 }
@@ -136,6 +141,10 @@ interface Backup {
   version: number;
   exported_at: string;
   data: Saved;
+}
+
+export function markBackedUp(at: number) {
+  update(() => ({ lastBackupAt: at }));
 }
 
 /** Everything except the workout in progress, as a downloadable file. */

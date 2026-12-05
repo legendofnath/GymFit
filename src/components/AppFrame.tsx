@@ -1,5 +1,7 @@
 "use client";
 
+import { DeviceSetup } from "./DeviceSetup";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { currentGym, useStore } from "@/lib/store";
@@ -33,6 +35,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <DeviceSetup />
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 pt-4">
         <Link href={ready ? "/dashboard" : "/"} className="shrink-0">
           <Logo />

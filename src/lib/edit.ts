@@ -41,7 +41,8 @@ export function buildEdited(
       exercise_id: ex.exercise_id,
       role: ex.role,
       reps: ex.reps,
-      minutes: ex.minutes,
+      // Cardio's minutes follow what was entered.
+      minutes: ex.minutes ? Number(ex.sets[0]?.reps) || ex.minutes : null,
       sets: ex.sets
         .map((s) => {
           const n = Number(s.reps) || 0;
@@ -82,3 +83,15 @@ export function toDraft(log: WorkoutLog): Draft {
   };
 }
 
+
+/** A blank entry for an exercise added to a past workout (one the member forgot to log). */
+export function addedExercise(exerciseId: string): DraftExercise {
+  const ex = EXERCISES_BY_ID[exerciseId];
+  const cardio = ex?.pattern === "cardio";
+  return {
+    exercise_id: exerciseId,
+    minutes: cardio ? 20 : null,
+    reps: null,
+    sets: cardio ? [{ weight: "", reps: "20" }] : [{ weight: "", reps: "" }],
+  };
+}

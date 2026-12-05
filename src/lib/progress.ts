@@ -171,3 +171,24 @@ export function heaviestLogged(logs: WorkoutLog[], exerciseId: string, unit: Uni
       if (e.exercise_id === exerciseId) for (const s of e.sets) max = Math.max(max, (s.weight ?? 0) * factor(l.unit, unit));
   return round(max);
 }
+
+/**
+ * The fewest reps at this weight that would beat the best estimated max.
+ * Null when it would take more than 12 reps (lift heavier instead) or there is no record yet.
+ */
+export function repsToBeat(bestE1rm: number | null, weight: number): number | null {
+  if (!bestE1rm || weight <= 0) return null;
+  for (let r = 1; r <= 12; r++) if ((estimate1RM(weight, r) ?? 0) > bestE1rm + 0.01) return r;
+  return null;
+}
+
+/** What to show beside an exercise during a workout: the record to beat. */
+export function recordToBeat(logs: WorkoutLog[], exerciseId: string, unit: Units) {
+  const sessions = exerciseSessions(logs, exerciseId, unit);
+  if (!sessions.length) return null;
+  const kind = progressKind(exerciseId, logs);
+  const records = personalRecords(logs, exerciseId, unit);
+  const bestE1rm = Math.max(0, ...sessions.map((s) => s.e1rm ?? 0)) || null;
+  const bestValue = Math.max(...sessions.map((s) => s.value));
+  return { kind, records, bestE1rm, bestValue, heaviest: heaviestLogged(logs, exerciseId, unit) };
+}

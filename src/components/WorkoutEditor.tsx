@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { updateWorkout } from "@/lib/data";
-import { buildEdited, toDraft, type DraftSet } from "@/lib/edit";
-import { EXERCISES_BY_ID } from "@/lib/exercises";
+import { MUSCLE_NAME } from "@/components/ExerciseSheet";
+import { addedExercise, buildEdited, toDraft, type DraftSet } from "@/lib/edit";
+import { EXERCISES, EXERCISES_BY_ID } from "@/lib/exercises";
+import type { Muscle } from "@/lib/types";
 import type { WorkoutLog } from "@/lib/history";
 
 const isHold = (id: string) => Boolean(EXERCISES_BY_ID[id]?.hold);
@@ -33,6 +35,14 @@ export function WorkoutEditor({
       ...d,
       exercises: d.exercises.map((ex, j) => (j === i ? { ...ex, sets: [...ex.sets, { ...(ex.sets.at(-1) ?? { weight: "", reps: "" }) }] } : ex)),
     }));
+  const addExercise = (id: string) =>
+    id && setDraft((d) => (d.exercises.some((e) => e.exercise_id === id) ? d : { ...d, exercises: [...d.exercises, addedExercise(id)] }));
+  const groups = (Object.keys(MUSCLE_NAME) as Muscle[]).map((m) => ({
+    muscle: m,
+    items: EXERCISES.filter((e) => e.muscle === m && !draft.exercises.some((d) => d.exercise_id === e.id)).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    ),
+  }));
   const removeExercise = (i: number) => setDraft((d) => ({ ...d, exercises: d.exercises.filter((_, j) => j !== i) }));
 
   function save() {
@@ -123,6 +133,26 @@ export function WorkoutEditor({
           );
         })}
       </ul>
+
+      <div>
+        <label className="field-label" htmlFor={`add-${log.id}`}>
+          Forgot an exercise? Add it
+        </label>
+        <select id={`add-${log.id}`} className="input" value="" onChange={(e) => addExercise(e.target.value)}>
+          <option value="">Choose an exercise</option>
+          {groups
+            .filter((g) => g.items.length)
+            .map((g) => (
+              <optgroup key={g.muscle} label={MUSCLE_NAME[g.muscle]}>
+                {g.items.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+        </select>
+      </div>
 
       {error && (
         <p className="small" role="alert" style={{ color: "var(--plate-red)" }}>

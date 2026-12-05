@@ -78,3 +78,29 @@ test("an edit with no sets, a future finish or over 6 hours is refused", () => {
   assert.match(buildEdited(log, long, 80, t0 + 30 * day) as string, /6 hours/);
   assert.match(buildEdited(log, toDraft(log), 80, t0) as string, /future/);
 });
+
+import { repsToBeat } from "../src/lib/progress";
+
+test("reps to beat the record at a given weight", () => {
+  // Best estimated max 216 (185 x 5). At 185 it takes 6 reps; at 205, 2 reps; at 135 it is out of reach.
+  const best = estimate1RM(185, 5)!;
+  assert.equal(repsToBeat(best, 185), 6);
+  assert.equal(repsToBeat(best, 205), 2);
+  assert.equal(repsToBeat(best, 135), null);
+  assert.equal(repsToBeat(null, 185), null);
+});
+
+import { addedExercise } from "../src/lib/edit";
+
+test("an exercise added to a past workout is saved with its sets", () => {
+  const log = w(1, [bench([[185, 5]])]);
+  const draft = toDraft(log);
+  const curl = addedExercise("dumbbell_curl");
+  curl.sets = [{ weight: "30", reps: "12" }, { weight: "30", reps: "10" }];
+  const walk = addedExercise("treadmill_incline_walk");
+  walk.sets[0].reps = "25";
+  draft.exercises.push(curl, walk);
+  const out = buildEdited(log, draft, 80, t0 + 30 * day) as WorkoutLog;
+  assert.deepEqual(out.exercises[1].sets, [{ weight: 30, reps: 12 }, { weight: 30, reps: 10 }]);
+  assert.equal(out.exercises[2].minutes, 25);
+});

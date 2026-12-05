@@ -6,7 +6,7 @@
 import type { Session } from "./store";
 
 /** With nothing logged or timed for this long, the workout counts as left open. */
-export const IDLE_LIMIT_MIN = 90;
+export const IDLE_LIMIT_MIN = 30;
 
 /** A timer left running stops itself after this long, or twice its target if longer. */
 export const TIMER_CAP_SECONDS = 600;
@@ -26,6 +26,9 @@ export function lastActive(s: Session): number | null {
 
 /** True when the clock is running but nothing has happened for IDLE_LIMIT_MIN. */
 export function isLeftOpen(s: Session, now: number): boolean {
+  // A running exercise timer (a long cardio piece) counts as activity until it stops itself.
+  const end = timerEnd(s);
+  if (end !== null && now < end) return false;
   const last = lastActive(s);
   if (last === null) return false;
   return now - last > IDLE_LIMIT_MIN * 60000;

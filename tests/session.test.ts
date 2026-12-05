@@ -49,3 +49,10 @@ test("a typed finish time must fall after the start and not in the future", () =
   assert.equal(finishTimeFrom("17:30", start, now), null);
   assert.equal(finishTimeFrom("nope", start, now), null);
 });
+
+test("a long cardio timer keeps the workout open past the idle limit", () => {
+  const t0 = 1_000_000_000_000;
+  const s = base({ started_at: t0, last_active_at: t0, timer: { exercise_id: "x", index: 0, started_at: t0, unit: "minutes", target_seconds: 45 * 60 } });
+  assert.equal(isLeftOpen(s, t0 + 40 * MIN), false);
+  assert.equal(isLeftOpen(base({ started_at: t0, last_active_at: t0 }), t0 + 31 * MIN), true);
+});

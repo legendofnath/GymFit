@@ -29,7 +29,7 @@ import {
 import { ROLE_INFO, STYLE_INFO } from "@/lib/learn";
 import { SPLITS, SPLITS_BY_ID, defaultSplit } from "@/lib/splits";
 import { chooseSplit as saveSplit, discardSession, finishWorkout, startSession, updateSession } from "@/lib/data";
-import { heaviestLogged, newRecords } from "@/lib/progress";
+import { heaviestLogged, newRecords, recordToBeat, repsToBeat } from "@/lib/progress";
 import { elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "@/lib/session";
 import { currentGym, gymEquipment, useStore, type SetEntry, type Session } from "@/lib/store";
 import type { Goal, PlanExercise, Role } from "@/lib/types";
@@ -717,6 +717,10 @@ function Dashboard() {
                   const hold = Boolean(ex.hold) && !item.minutes;
                   const timed = hold || Boolean(item.minutes);
                   const timer = saved.timer;
+                  const pr = recordToBeat(state.log, item.exercise_id, units);
+                  const nextSet = entries.find((e) => !e.done);
+                  const workingWeight = Number(nextSet?.weight) || item.target_weight || 0;
+                  const toBeat = pr?.kind === "weighted" ? repsToBeat(pr.bestE1rm, workingWeight) : null;
                   return (
                     <li key={item.exercise_id} className="panel flex flex-col gap-3 p-4" style={done ? { outline: "1.5px solid var(--plate-green)" } : undefined}>
                       <div className="flex items-start gap-3 sm:gap-4">
@@ -747,6 +751,21 @@ function Dashboard() {
                                 : `${item.sets} × ${item.reps![0] === item.reps![1] ? item.reps![0] : `${item.reps![0]}–${item.reps![1]}`} reps · rest ${item.rest_seconds >= 120 ? `${item.rest_seconds / 60} min` : `${item.rest_seconds}s`}`}
                             {item.target_weight !== null && ` · target ${item.target_weight} ${units}`}
                           </p>
+                          {pr && pr.records[0] && (
+                            <p className="small mt-0.5">
+                              <span style={{ color: "var(--plate-yellow)" }}>Record</span> {pr.records[0].value}
+                              {pr.kind === "weighted" && workingWeight > 0 && (
+                                <span className="muted">
+                                  {workingWeight > pr.heaviest
+                                    ? ` · ${workingWeight} ${units} would be your heaviest`
+                                    : toBeat
+                                      ? ` · ${toBeat} reps at ${workingWeight} ${units} beats your estimated max`
+                                      : ` · go heavier than ${workingWeight} ${units} to beat it`}
+                                </span>
+                              )}
+                              {pr.kind !== "weighted" && <span className="muted"> · beat it with {pr.kind === "hold" ? `${pr.bestValue + 5} sec` : pr.kind === "cardio" ? `${pr.bestValue + 1} min` : `${pr.bestValue + 1} reps`}</span>}
+                            </p>
+                          )}
                         </div>
                       </div>
 

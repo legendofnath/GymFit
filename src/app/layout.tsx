@@ -8,9 +8,9 @@ import { AppFrame } from "@/components/AppFrame";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "fit^3",
+  title: "GymFit",
   description: "Workouts built from the equipment at your gym.",
-  appleWebApp: { capable: true, title: "fit^3" },
+  appleWebApp: { capable: true, title: "GymFit" },
 };
 
 export const viewport: Viewport = {

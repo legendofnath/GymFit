@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { VolumeChart } from "@/components/Charts";
 import { ExerciseSheet } from "@/components/ExerciseSheet";
 import { EXERCISES_BY_ID } from "@/lib/exercises";
 import { computeStats, lastResults, setCount, workoutVolume } from "@/lib/history";
-import { update, useStore } from "@/lib/store";
+import { deleteWorkout, restoreWorkout } from "@/lib/data";
+import type { WorkoutLog } from "@/lib/history";
+import { useStore } from "@/lib/store";
 
 const clock = () => Date.now();
 
@@ -27,6 +29,14 @@ function History() {
   const [open, setOpen] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [sheet, setSheet] = useState<string | null>(null);
+  const [undo, setUndo] = useState<WorkoutLog | null>(null);
+
+  // The undo offer disappears after 10 seconds.
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 10000);
+    return () => clearTimeout(timer);
+  }, [undo]);
 
   const units = state.prefs?.units ?? "lb";
   const logs = [...state.log].sort((a, b) => b.finished_at - a.finished_at);
@@ -132,7 +142,7 @@ function History() {
                               className="btn btn-sm"
                               style={{ borderColor: "var(--plate-red)", color: "var(--plate-red)" }}
                               onClick={() => {
-                                update((s) => ({ log: s.log.filter((l) => l.id !== log.id) }));
+                                setUndo(deleteWorkout(log.id));
                                 setConfirming(null);
                               }}
                             >
@@ -155,6 +165,23 @@ function History() {
             })}
           </ol>
         </>
+      )}
+
+      {undo && (
+        <div role="status" className="fixed inset-x-0 bottom-20 z-40 mx-auto flex max-w-md justify-center px-5 sm:bottom-6">
+          <div className="panel flex w-full items-center justify-between gap-3 py-3 shadow-lg" style={{ outline: "1.5px solid var(--edge)" }}>
+            <span className="small">Workout deleted.</span>
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                restoreWorkout(undo);
+                setUndo(null);
+              }}
+            >
+              Undo
+            </button>
+          </div>
+        </div>
       )}
 
       {sheet && <ExerciseSheet exerciseId={sheet} last={history[sheet]} units={units} onClose={() => setSheet(null)} />}

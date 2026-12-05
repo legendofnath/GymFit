@@ -1,0 +1,157 @@
+"use client";
+
+/**
+ * The data layer. Every screen reads and saves through these functions and the
+ * selectors in store.ts; no screen touches storage directly.
+ *
+ * Today everything is saved in this browser (store.ts). When accounts and a
+ * database are added, these functions are reimplemented against the database
+ * with the same names and arguments, and the screens do not change.
+ */
+
+import type { GymInfo } from "./gyms";
+import { localDate, type WorkoutLog } from "./history";
+import { update, type Body, type Preferences, type Session, type State } from "./store";
+
+// ---------- profile ----------
+
+export function saveProfile(body: Body, prefs: Preferences) {
+  update(() => ({ body, prefs }));
+}
+
+export function chooseSplit(splitId: string) {
+  update((s) => (s.prefs ? { prefs: { ...s.prefs, split: splitId } } : {}));
+}
+
+// ---------- gyms and equipment ----------
+
+export function selectGym(gymId: string) {
+  update(() => ({ gymId }));
+}
+
+export function addCustomGym(gym: GymInfo) {
+  update((s) => ({ customGyms: [...s.customGyms, gym] }));
+}
+
+/** Mark a piece of equipment as present or missing at a gym. */
+export function setEquipmentPresent(gymId: string, equipmentId: string, present: boolean) {
+  update((s) => {
+    const current = s.edits[gymId] ?? { added: [], removed: [] };
+    const added = new Set(current.added);
+    const removed = new Set(current.removed);
+    if (present) {
+      removed.delete(equipmentId);
+      added.add(equipmentId);
+    } else {
+      added.delete(equipmentId);
+      removed.add(equipmentId);
+    }
+    return { edits: { ...s.edits, [gymId]: { added: [...added], removed: [...removed] } } };
+  });
+}
+
+// ---------- the workout in progress ----------
+
+export function startSession(session: Session) {
+  update(() => ({ session }));
+}
+
+export function updateSession(change: (session: Session) => Partial<Session>) {
+  update((s) => (s.session ? { session: { ...s.session, ...change(s.session) } } : {}));
+}
+
+// ---------- finished workouts ----------
+
+/** Archive a finished workout and clear the one in progress. */
+export function finishWorkout(log: WorkoutLog) {
+  update((s) => ({ log: [log, ...s.log], session: null }));
+}
+
+/** Delete a workout. Returns it so the screen can offer undo. */
+export function deleteWorkout(id: string): WorkoutLog | null {
+  let removed: WorkoutLog | null = null;
+  update((s) => {
+    removed = s.log.find((l) => l.id === id) ?? null;
+    return { log: s.log.filter((l) => l.id !== id) };
+  });
+  return removed;
+}
+
+export function restoreWorkout(log: WorkoutLog) {
+  update((s) => (s.log.some((l) => l.id === log.id) ? {} : { log: [...s.log, log].sort((a, b) => b.finished_at - a.finished_at) }));
+}
+
+// ---------- backup ----------
+
+const BACKUP_APP = "GymFit";
+const BACKUP_VERSION = 1;
+
+type Saved = Pick<State, "body" | "prefs" | "gymId" | "customGyms" | "edits" | "log">;
+
+interface Backup {
+  app: typeof BACKUP_APP;
+  version: number;
+  exported_at: string;
+  data: Saved;
+}
+
+/** Everything except the workout in progress, as a downloadable file. */
+export function exportBackup(state: State, now: number): { filename: string; text: string } {
+  const backup: Backup = {
+    app: BACKUP_APP,
+    version: BACKUP_VERSION,
+    exported_at: new Date(now).toISOString(),
+    data: {
+      body: state.body,
+      prefs: state.prefs,
+      gymId: state.gymId,
+      customGyms: state.customGyms,
+      edits: state.edits,
+      log: state.log,
+    },
+  };
+  // Local date, so an evening backup is named for today rather than tomorrow in UTC.
+  const day = localDate(now);
+  return { filename: `gymfit-backup-${day}.json`, text: JSON.stringify(backup, null, 2) };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Check a backup file without changing anything. */
+export function readBackup(text: string): { ok: true; data: Saved; workouts: number } | { ok: false; message: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, message: "That file is not a GymFit backup. It could not be read." };
+  }
+  if (!isObject(parsed) || parsed.app !== BACKUP_APP || !isObject(parsed.data)) {
+    return { ok: false, message: "That file is not a GymFit backup." };
+  }
+  if (typeof parsed.version !== "number" || parsed.version > BACKUP_VERSION) {
+    return { ok: false, message: "This backup was made by a newer version of GymFit. Reload the app and try again." };
+  }
+  const d = parsed.data;
+  const log = Array.isArray(d.log) ? d.log : [];
+  const validLog = log.filter(
+    (l): l is WorkoutLog =>
+      isObject(l) && typeof l.id === "string" && typeof l.finished_at === "number" && Array.isArray(l.exercises),
+  );
+  if (validLog.length !== log.length) {
+    return { ok: false, message: "Some workouts in this backup are damaged, so nothing was restored." };
+  }
+  const data: Saved = {
+    body: isObject(d.body) ? (d.body as unknown as State["body"]) : null,
+    prefs: isObject(d.prefs) ? (d.prefs as unknown as State["prefs"]) : null,
+    gymId: typeof d.gymId === "string" ? d.gymId : null,
+    customGyms: Array.isArray(d.customGyms) ? (d.customGyms as GymInfo[]) : [],
+    edits: isObject(d.edits) ? (d.edits as State["edits"]) : {},
+    log: validLog,
+  };
+  return { ok: true, data, workouts: validLog.length };
+}
+
+/** Replace everything on this device with a checked backup. */
+export function restoreBackup(data: Saved) {
+  update(() => ({ ...data, session: null }));
+}

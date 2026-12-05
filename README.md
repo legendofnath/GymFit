@@ -1,4 +1,4 @@
-# fit^3
+# GymFit
 
 Workouts built from the equipment at your gym.
 
@@ -9,7 +9,7 @@ This version is the interface and dashboard. It runs entirely in the browser wit
 1. **Setup**: age, height, weight and sex, then goal, experience, days per week, session length and movements to leave out.
 2. **Gym**: pick a gym or add your own. Each gym has a synopsis, hours, amenities and a list of possible equipment.
 3. **Equipment**: a game-style viewer. Tap any piece to see it, what it trains and which exercises it unlocks, and mark whether your gym has it.
-4. **Workout**: pick a training split (11 options, from full body and 5×5 to push/pull/legs, Arnold and body-part splits). fit³ recommends the next day from your rotation and from which muscles have recovered. Build the session, log each set's weight and reps, and finish it to archive it.
+4. **Workout**: pick a training split (11 options, from full body and 5×5 to push/pull/legs, Arnold and body-part splits). GymFit recommends the next day from your rotation and from which muscles have recovered. Build the session, log each set's weight and reps, and finish it to archive it.
 5. **History**: every finished workout, with sets, time, weight moved and calories, and a chart of weight moved per workout.
 6. **Learn**: how workouts are built, sets and reps by goal, every split explained, training guides and the full exercise library with how-to and common mistakes.
 

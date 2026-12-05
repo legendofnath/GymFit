@@ -124,22 +124,6 @@ export function gymEquipment(s: State, gym: GymInfo) {
   return resolveEquipment(gym, s.edits[gym.id]);
 }
 
-export function toggleEquipment(gymId: string, equipmentId: string, present: boolean) {
-  update((s) => {
-    const current = s.edits[gymId] ?? { added: [], removed: [] };
-    const added = new Set(current.added);
-    const removed = new Set(current.removed);
-    if (present) {
-      removed.delete(equipmentId);
-      added.add(equipmentId);
-    } else {
-      added.delete(equipmentId);
-      removed.add(equipmentId);
-    }
-    return { edits: { ...s.edits, [gymId]: { added: [...added], removed: [...removed] } } };
-  });
-}
-
 /** Unit helpers: the store keeps metric, the screens show the member's units. */
 export const kgToLb = (kg: number) => Math.round(kg * 2.20462);
 export const lbToKg = (lb: number) => lb / 2.20462;

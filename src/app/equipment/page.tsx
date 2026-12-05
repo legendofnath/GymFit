@@ -6,7 +6,8 @@ import { CATEGORY_COLOR, EquipmentArt } from "@/components/EquipmentArt";
 import { CATEGORIES, EQUIPMENT, EQUIPMENT_BY_ID } from "@/lib/catalog";
 import { EXERCISES } from "@/lib/exercises";
 import type { EquipmentSource } from "@/lib/gyms";
-import { currentGym, gymEquipment, toggleEquipment, useStore } from "@/lib/store";
+import { setEquipmentPresent } from "@/lib/data";
+import { currentGym, gymEquipment, useStore } from "@/lib/store";
 import type { EquipmentCategory, Muscle } from "@/lib/types";
 
 const SOURCE_LABEL: Record<EquipmentSource, string> = {
@@ -171,11 +172,11 @@ export default function EquipmentPage() {
 
             <div className="flex flex-wrap gap-3">
               {present ? (
-                <button className="btn" onClick={() => toggleEquipment(gym.id, active.id, false)}>
+                <button className="btn" onClick={() => setEquipmentPresent(gym.id, active.id, false)}>
                   Not at my gym
                 </button>
               ) : (
-                <button className="btn btn-go" onClick={() => toggleEquipment(gym.id, active.id, true)}>
+                <button className="btn btn-go" onClick={() => setEquipmentPresent(gym.id, active.id, true)}>
                   My gym has this
                 </button>
               )}

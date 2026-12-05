@@ -4,7 +4,7 @@ function e(id: string, name: string, category: EquipmentCategory, aliases: strin
   return { id, name, category, aliases };
 }
 
-/** Every piece of equipment fit^3 knows about. Bodyweight is always available and has no entry. */
+/** Every piece of equipment GymFit knows about. Bodyweight is always available and has no entry. */
 export const EQUIPMENT: Equipment[] = [
   e("dumbbells", "Dumbbells", "Free weights", ["db", "free weights"]),
   e("barbell", "Barbell and plates", "Free weights", ["olympic bar", "bar", "plates"]),

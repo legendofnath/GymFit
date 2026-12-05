@@ -28,7 +28,8 @@ import {
 } from "@/lib/history";
 import { ROLE_INFO, STYLE_INFO } from "@/lib/learn";
 import { SPLITS, SPLITS_BY_ID, defaultSplit } from "@/lib/splits";
-import { currentGym, gymEquipment, update, useStore, type SetEntry, type Session } from "@/lib/store";
+import { chooseSplit as saveSplit, finishWorkout, startSession, updateSession } from "@/lib/data";
+import { currentGym, gymEquipment, useStore, type SetEntry, type Session } from "@/lib/store";
 import type { Goal, PlanExercise, Role } from "@/lib/types";
 
 const GOAL_NAME: Record<Goal, string> = {
@@ -59,6 +60,11 @@ function clockTime(hhmm: string, add: number): string {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+/** 95 -> "1:35" */
+function formatClock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 function itemMinutes(item: PlanExercise): number {
@@ -108,6 +114,26 @@ function Dashboard() {
   const [notice, setNotice] = useState<string | null>(null);
   const [sheet, setSheet] = useState<string | null>(null);
   const [finished, setFinished] = useState<WorkoutLog | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Rest timer: when it ends, which exercise it is for, and the current tick.
+  const [rest, setRest] = useState<{ end: number; total: number; name: string } | null>(null);
+  const [tick, setTick] = useState(clock);
+  const [restOver, setRestOver] = useState(false);
+
+  useEffect(() => {
+    if (!rest) return;
+    const timer = setInterval(() => {
+      const t = clock();
+      setTick(t);
+      if (t >= rest.end) {
+        navigator.vibrate?.([200, 100, 200]);
+        setRest(null);
+        setRestOver(true);
+        setTimeout(() => setRestOver(false), 4000);
+      }
+    }, 250);
+    return () => clearInterval(timer);
+  }, [rest]);
 
   const equipment = gymEquipment(state, gym);
   const available = new Set(equipment.map((item) => item.id));
@@ -117,11 +143,17 @@ function Dashboard() {
   const sets = weeklySets(state.log, now);
 
   function chooseSplit(id: string) {
-    update((s) => ({ prefs: s.prefs ? { ...s.prefs, split: id } : s.prefs }));
+    saveSplit(id);
     setDayIndex(recommendDay(id, state.log, now).dayIndex);
   }
 
-  function generate() {
+  function generate(force = false) {
+    if (!force && doneSets > 0) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setConfirmDiscard(false);
+    setRest(null);
     const day = generateSplitDay(profile, available, split.id, dayIndex, {
       history,
       recent: recentExercises(state.log),
@@ -130,14 +162,10 @@ function Dashboard() {
     const entries = Object.fromEntries(day.exercises.map((item) => [item.exercise_id, blankEntries(item, units)]));
     setNotice(null);
     setFinished(null);
-    update(() => ({
-      session: { day, gymId: gym.id, goal, minutes, start, entries, started_at: null },
-    }));
+    startSession({ day, gymId: gym.id, goal, minutes, start, entries, started_at: null });
   }
 
-  function patchSession(change: (s: Session) => Partial<Session>) {
-    update((s) => (s.session ? { session: { ...s.session, ...change(s.session) } } : {}));
-  }
+  const patchSession = updateSession;
 
   /** Set rows for an exercise; workouts saved before set logging existed get fresh rows. */
   function entriesFor(s: Session, exerciseId: string): SetEntry[] {
@@ -148,6 +176,15 @@ function Dashboard() {
   }
 
   function setEntry(exerciseId: string, index: number, patch: Partial<SetEntry>) {
+    if (patch.done) {
+      const item = saved?.day.exercises.find((e) => e.exercise_id === exerciseId);
+      if (item && !item.minutes && item.rest_seconds > 0) {
+        const t = clock();
+        setTick(t);
+        setRestOver(false);
+        setRest({ end: t + item.rest_seconds * 1000, total: item.rest_seconds, name: EXERCISES_BY_ID[exerciseId].name });
+      }
+    }
     patchSession((s) => {
       const list = [...entriesFor(s, exerciseId)];
       list[index] = { ...list[index], ...patch };
@@ -222,7 +259,7 @@ function Dashboard() {
       exercises,
       kcal: estimateKcal(saved.goal, state.body?.weight_kg, duration),
     };
-    update((s) => ({ log: [entry, ...s.log], session: null }));
+    finishWorkout(entry);
     setFinished(entry);
     setDayIndex(recommendDay(split.id, [entry, ...state.log], end).dayIndex);
   }
@@ -337,10 +374,31 @@ function Dashboard() {
             </div>
           </div>
 
-          <button className="btn btn-go w-full" onClick={generate}>
-            {saved ? "Build a new workout" : "Build workout"}
-          </button>
-          {saved && doneSets > 0 && <p className="muted small -mt-3">Building a new one discards the sets you have ticked.</p>}
+          {confirmDiscard ? (
+            <div className="well flex flex-col gap-3" role="alert">
+              <p className="small">
+                You have logged {doneSets === 1 ? "1 set" : `${doneSets} sets`} in this workout. Building a new one
+                discards {doneSets === 1 ? "it" : "them"}. Finish and log this workout first to keep{" "}
+                {doneSets === 1 ? "it" : "them"}.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-sm" onClick={() => setConfirmDiscard(false)}>
+                  Keep this workout
+                </button>
+                <button
+                  className="btn btn-sm"
+                  style={{ borderColor: "var(--plate-red)", color: "var(--plate-red)" }}
+                  onClick={() => generate(true)}
+                >
+                  Discard and build new
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button className="btn btn-go w-full" onClick={() => generate()}>
+              {saved ? "Build a new workout" : "Build workout"}
+            </button>
+          )}
 
           <p className="muted small">
             Using {available.size} pieces of equipment at {gym.name}.{" "}
@@ -555,6 +613,34 @@ function Dashboard() {
           <p className="muted">Finish your first workout to see how your sets spread across muscles.</p>
         )}
       </section>
+
+      {(rest || restOver) && (
+        <div role="timer" aria-live="polite" className="fixed inset-x-0 bottom-20 z-40 mx-auto max-w-md px-5 sm:bottom-6">
+          <div className="panel flex items-center gap-4 py-3 shadow-lg" style={{ outline: `1.5px solid ${restOver ? "var(--plate-green)" : "var(--edge)"}` }}>
+            {rest ? (
+              <>
+                <div className="min-w-0 flex-1">
+                  <p className="muted small truncate">Rest · {rest.name}</p>
+                  <p className="num text-3xl">
+                    {formatClock(Math.ceil(Math.max(0, rest.end - tick) / 1000))}
+                  </p>
+                  <div className="meter mt-1" aria-hidden>
+                    <span style={{ width: `${Math.min(100, (Math.max(0, rest.end - tick) / 1000 / rest.total) * 100)}%` }} />
+                  </div>
+                </div>
+                <button className="btn btn-sm" onClick={() => setRest({ ...rest, end: rest.end + 30000, total: rest.total + 30 })}>
+                  +30s
+                </button>
+                <button className="btn btn-sm" onClick={() => setRest(null)}>
+                  Skip
+                </button>
+              </>
+            ) : (
+              <p className="font-semibold">Rest over. Next set.</p>
+            )}
+          </div>
+        </div>
+      )}
 
       {sheet && (
         <ExerciseSheet

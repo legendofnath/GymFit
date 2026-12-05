@@ -6,7 +6,8 @@ import { useState } from "react";
 import { CATEGORY_COLOR, EquipmentArt } from "@/components/EquipmentArt";
 import { CATEGORIES, EQUIPMENT_BY_ID, GYM_TYPES } from "@/lib/catalog";
 import { makeCustomGym } from "@/lib/gyms";
-import { allGyms, gymEquipment, update, useStore } from "@/lib/store";
+import { addCustomGym, selectGym } from "@/lib/data";
+import { allGyms, gymEquipment, useStore } from "@/lib/store";
 import type { GymType } from "@/lib/types";
 
 export default function GymPage() {
@@ -32,14 +33,14 @@ export default function GymPage() {
   const isCurrent = state.gymId === gym.id;
 
   function trainHere() {
-    update(() => ({ gymId: gym.id }));
+    selectGym(gym.id);
     router.push("/dashboard");
   }
 
   function addGym(event: React.FormEvent) {
     event.preventDefault();
     const created = makeCustomGym(name, address, type);
-    update((s) => ({ customGyms: [...s.customGyms, created] }));
+    addCustomGym(created);
     setPicked(created.id);
     setAdding(false);
     setName("");
@@ -189,7 +190,7 @@ export default function GymPage() {
               <Link
                 href="/equipment"
                 className="small font-semibold underline underline-offset-4"
-                onClick={() => update(() => ({ gymId: gym.id }))}
+                onClick={() => selectGym(gym.id)}
               >
                 View all
               </Link>
@@ -225,7 +226,7 @@ export default function GymPage() {
             <button className="btn btn-go" onClick={trainHere}>
               {isCurrent ? "Go to workout" : "Train here"}
             </button>
-            <Link href="/equipment" className="btn" onClick={() => update(() => ({ gymId: gym.id }))}>
+            <Link href="/equipment" className="btn" onClick={() => selectGym(gym.id)}>
               Browse equipment
             </Link>
           </div>

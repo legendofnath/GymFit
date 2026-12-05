@@ -46,7 +46,7 @@ export const GUIDES: { title: string; body: string[] }[] = [
   {
     title: "Progressive overload",
     body: [
-      "Muscles and strength only grow when the work gets a little harder over time. fit³ tracks every set you log and raises your target weight when you hit the top of the rep range on every set.",
+      "Muscles and strength only grow when the work gets a little harder over time. GymFit tracks every set you log and raises your target weight when you hit the top of the rep range on every set.",
       "If you miss the range, keep the same weight next time. Adding reps before adding weight is still progress.",
     ],
   },
@@ -67,7 +67,7 @@ export const GUIDES: { title: string; body: string[] }[] = [
   {
     title: "Recovery",
     body: [
-      "A muscle usually needs about 48 hours to recover from hard training. fit³ checks when you last trained each muscle and suggests a different day if it is still recovering.",
+      "A muscle usually needs about 48 hours to recover from hard training. GymFit checks when you last trained each muscle and suggests a different day if it is still recovering.",
       "Sleep, enough protein and total food intake affect recovery more than any exercise choice.",
     ],
   },
@@ -82,7 +82,7 @@ export const GUIDES: { title: string; body: string[] }[] = [
     title: "When to stop",
     body: [
       "Sharp pain, pain in a joint, dizziness or chest pain mean stop the exercise. Muscle burn and normal fatigue are fine.",
-      "fit³ gives general training suggestions, not medical advice. Check with a doctor before starting if you have an injury or a health condition.",
+      "GymFit gives general training suggestions, not medical advice. Check with a doctor before starting if you have an injury or a health condition.",
     ],
   },
 ];

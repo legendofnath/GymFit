@@ -18,8 +18,8 @@ const PHONE_TOP = LINKS.slice(4);
 
 export function Logo() {
   return (
-    <span className="display text-3xl" aria-label="fit cubed">
-      fit<sup className="text-xl" style={{ color: "var(--plate-yellow)" }}>3</sup>
+    <span className="display text-3xl">
+      Gym<span style={{ color: "var(--plate-yellow)" }}>Fit</span>
     </span>
   );
 }

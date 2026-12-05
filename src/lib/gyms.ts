@@ -24,13 +24,13 @@ function typical(type: GymType, except: string[] = []) {
 }
 
 /**
- * Gyms that ship with the app. The LA Fitness entry was put together from its
- * Google Maps listing photos and reviews on 14 November 2026.
+ * Gyms that ship with the app. Mission Viejo was put together from its Google Maps
+ * photos and reviews on 14 November 2026; Phoenix Greenway from its listing on 4 December 2026.
  */
 export const SEEDED_GYMS: GymInfo[] = [
   {
     id: "lafitness-mission-viejo-alicia",
-    name: "LA Fitness",
+    name: "LA Fitness Mission Viejo",
     address: "24491 Alicia Pkwy, Mission Viejo, CA 92691",
     type: "commercial",
     hours: [
@@ -50,6 +50,25 @@ export const SEEDED_GYMS: GymInfo[] = [
       { id: "sled", source: "seen" },
       { id: "kettlebells", source: "seen" },
       { id: "stability_ball", source: "seen" },
+      { id: "pool", source: "seen" },
+      { id: "court", source: "seen" },
+      { id: "sauna", source: "seen" },
+    ],
+  },
+  {
+    // From the Google Maps listing and review summary, 4 December 2026. Nathan trains here and will confirm it.
+    id: "lafitness-phoenix-greenway",
+    name: "LA Fitness Phoenix Greenway",
+    address: "244 E Greenway Pkwy, Phoenix, AZ 85022",
+    type: "commercial",
+    hours: ["Mon to Thu 5 am to 11 pm", "Fri 5 am to 10 pm", "Sat and Sun 8 am to 8 pm"],
+    synopsis:
+      "A very large LA Fitness that reviewers call the biggest in the Phoenix area, with wide cardio and free-weight areas and rows of Life Fitness and Hammer Strength machines. It also has a three-lane pool, a sauna, a basketball court and racquetball rooms. Equipment beyond the usual commercial-gym list comes from Google reviews and still needs confirming in person.",
+    amenities: ["Three-lane pool", "Sauna", "Basketball court", "Racquetball rooms", "Parking"],
+    equipment: [
+      ...typical("commercial"),
+      { id: "plate_loaded_press", source: "seen" },
+      { id: "chest_supported_row", source: "seen" },
       { id: "pool", source: "seen" },
       { id: "court", source: "seen" },
       { id: "sauna", source: "seen" },

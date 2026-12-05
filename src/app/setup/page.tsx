@@ -8,11 +8,12 @@ import {
   ftInToCm,
   kgToLb,
   lbToKg,
-  update,
   useStore,
   type Body,
   type Preferences,
 } from "@/lib/store";
+import { BackupPanel } from "@/components/BackupPanel";
+import { saveProfile } from "@/lib/data";
 import { SPLITS_BY_ID } from "@/lib/splits";
 import type { AvoidTag, Goal, Units } from "@/lib/types";
 
@@ -99,7 +100,7 @@ function SetupForm() {
       units,
       split: keepSplit ? savedPrefs?.split : undefined,
     };
-    update(() => ({ body: bodyFromForm(), prefs }));
+    saveProfile(bodyFromForm(), prefs);
     router.push(currentGym(state) ? "/dashboard" : "/gym");
   }
 
@@ -255,7 +256,7 @@ function SetupForm() {
 
           {tooYoung && (
             <p className="well" role="alert">
-              fit³ is for people 18 and older for now.
+              GymFit is for people 18 and older for now.
             </p>
           )}
 
@@ -369,6 +370,8 @@ function SetupForm() {
           </div>
         </form>
       )}
+
+      {editing && <BackupPanel />}
     </div>
   );
 }

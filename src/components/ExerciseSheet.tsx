@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { EQUIPMENT_BY_ID } from "@/lib/catalog";
 import { EXERCISES_BY_ID, PATTERN_INFO } from "@/lib/exercises";
+import { tipsFor } from "@/lib/tips";
 import { ROLE_INFO } from "@/lib/learn";
 import type { LastResult, Muscle, PlanExercise, Units } from "@/lib/types";
 import { exerciseSessions, personalRecords, progressKind } from "@/lib/progress";
@@ -58,6 +59,7 @@ export function ExerciseSheet({
 
   if (!ex) return null;
   const pattern = PATTERN_INFO[ex.pattern];
+  const tips = tipsFor(ex.id, ex.requires);
   const role = item?.role ? ROLE_INFO[item.role] : null;
 
   return (
@@ -121,6 +123,25 @@ export function ExerciseSheet({
           <h3>Common mistake</h3>
           <p>{ex.mistake}</p>
         </section>
+
+        {(tips.exercise.length > 0 || tips.equipment.length > 0) && (
+          <section className="flex flex-col gap-3" aria-labelledby="tips-title">
+            <h3 id="tips-title">Expert tips</h3>
+            <ul className="flex flex-col gap-2">
+              {tips.exercise.map((t) => (
+                <li key={t} className="tip">
+                  {t}
+                </li>
+              ))}
+            </ul>
+            {tips.equipment.map((e) => (
+              <div key={e.id} className="well flex flex-col gap-1">
+                <p className="small font-semibold">Setting up the {(EQUIPMENT_BY_ID[e.id]?.name ?? e.id).toLowerCase()}</p>
+                <p className="small">{e.tip}</p>
+              </div>
+            ))}
+          </section>
+        )}
 
         <ExerciseProgress sessions={sessions} records={records} kind={kind} units={units} />
 

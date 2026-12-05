@@ -424,3 +424,19 @@ input[type="range"] {
 .progress-point { outline: none; cursor: default; }
 .progress-point:hover circle:last-of-type,
 .progress-point:focus-visible circle:last-of-type { stroke: var(--chalk); r: 6; }
+
+/* Expert tips: a short accent bar marks each one. */
+.tip {
+  position: relative;
+  padding-left: 1rem;
+}
+.tip::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.35em;
+  bottom: 0.35em;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--plate-yellow);
+}

@@ -86,3 +86,27 @@ export const GUIDES: { title: string; body: string[] }[] = [
     ],
   },
 ];
+
+/** What each muscle group does and how it is trained, for the muscle map. */
+export const MUSCLE_INFO: Record<string, string> = {
+  chest:
+    "The pectorals push your arms forward and across your body. Presses build most of it; changing the bench angle shifts the work between the upper and lower chest, and flies add stretch.",
+  back:
+    "The lats, traps and the muscles of the upper and middle back pull your arms down and back and hold your posture. Pulldowns and pull-ups build width; rows build thickness.",
+  shoulders:
+    "The deltoids have three parts. Presses work the front, side raises the side, and face pulls and reverse flies the rear, which most people under-train.",
+  biceps:
+    "The biceps bend the elbow and turn the palm up. Change the grip and the arm's angle: hammer curls work the outer arm, incline curls stretch the muscle further.",
+  triceps:
+    "The triceps straighten the elbow and make up most of the upper arm. Overhead extensions stretch the long head; pushdowns and close-grip presses load it heavily.",
+  quads:
+    "The front of the thigh straightens the knee. Squats, leg presses and lunges build it with heavy loads; leg extensions isolate it.",
+  hamstrings:
+    "The back of the thigh bends the knee and extends the hip. Train both jobs: hinges like Romanian deadlifts, and curls.",
+  glutes:
+    "The glutes extend and rotate the hip and power squats, deadlifts and sprints. Hip thrusts and lunges target them most directly.",
+  calves:
+    "The calves point the foot. Raises with straight knees work the upper calf; seated raises with bent knees work the lower calf.",
+  core:
+    "The abs, obliques and deep trunk muscles brace the spine and resist twisting. Train them to move (crunches, raises) and to stay still under load (planks, Pallof presses, carries).",
+};

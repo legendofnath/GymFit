@@ -20,6 +20,8 @@ export interface GeneratorProfile {
   session_minutes: number;
   avoid: AvoidTag[];
   units: Units;
+  /** Most exercises in a session, not counting a cardio finisher. Unset means as many as fit. */
+  max_exercises?: number;
 }
 
 /** What the generator knows about recent training. */
@@ -273,6 +275,7 @@ function buildDay(
 
   const fixed = new Set(items.filter((_, i) => slots[i]?.scheme).map((it) => it.exercise_id));
   fitToTime(items, profile.session_minutes * 60 - WARMUP_SECONDS, fixed);
+  capExercises(items, profile.max_exercises);
   items.sort((a, b) => ROLE_ORDER[a.role ?? "accessory"] - ROLE_ORDER[b.role ?? "accessory"]);
   return { focus: template.name, exercises: items };
 }
@@ -283,7 +286,8 @@ function buildDay(
  * remaining accessories, shorten then drop the finisher, then drop secondary
  * lifts. Main lifts are never removed; in very short sessions they drop to two sets.
  */
-function fitToTime(items: PlanExercise[], budget: number, fixed: Set<string>) {
+function fitToTime(items: PlanExercise[], budget: number, fixed: Set<string>, minLifts = MIN_EXERCISES) {
+  const MIN_EXERCISES = minLifts;
   const total = () => items.reduce((sum, it) => sum + itemSeconds(it), 0);
   const lifts = () => items.filter((i) => i.role !== "finisher").length;
   const count = (role: Role) => items.filter((i) => i.role === role).length;
@@ -318,6 +322,39 @@ function fitToTime(items: PlanExercise[], budget: number, fixed: Set<string>) {
     if (!target) break;
     target.sets -= 1;
   }
+}
+
+/**
+ * Keep at most `max` lifting exercises: drop accessories from the end first, then
+ * secondary lifts. Main lifts and a cardio finisher stay.
+ */
+function capExercises(items: PlanExercise[], max: number | undefined) {
+  if (!max) return;
+  const limit = Math.max(MIN_EXERCISES, Math.round(max));
+  const lifts = () => items.filter((i) => i.role !== "finisher").length;
+  for (const role of ["accessory", "secondary"] as const) {
+    while (lifts() > limit) {
+      const idx = findLastIndex(items, (i) => i.role === role);
+      if (idx < 0) break;
+      items.splice(idx, 1);
+    }
+  }
+}
+
+/**
+ * Fit the rest of a workout in progress into the time left. Exercises in `keep`
+ * (already started or done) are untouched and their time is counted first; the
+ * others are trimmed the same way a new session is: accessories go first, then
+ * sets, and main lifts stay. Returns the new list in the original order.
+ */
+export function trimToFit(items: PlanExercise[], secondsLeft: number, keep: ReadonlySet<string>): PlanExercise[] {
+  const open = items.filter((i) => !keep.has(i.exercise_id)).map((i) => ({ ...i }));
+  // Nothing left to change, or it already fits.
+  const openSeconds = open.reduce((sum, it) => sum + itemSeconds(it), 0);
+  if (!open.length || openSeconds <= secondsLeft) return items;
+  fitToTime(open, Math.max(0, secondsLeft), new Set(), 0);
+  const kept = new Map(open.map((i) => [i.exercise_id, i]));
+  return items.flatMap((i) => (keep.has(i.exercise_id) ? [i] : kept.has(i.exercise_id) ? [kept.get(i.exercise_id)!] : []));
 }
 
 function findLastIndex<T>(list: T[], test: (item: T) => boolean): number {

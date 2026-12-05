@@ -263,3 +263,27 @@ test("stats count days, volume, sets per muscle and the weekly streak", () => {
   assert.equal(sets.triceps, 1);
   assert.equal(sets.quads, 0);
 });
+
+test("the exercise cap keeps main lifts and drops accessories first", async () => {
+  for (const max of [3, 4, 5]) {
+    const day = generateSplitDay({ ...base, goal: "bodybuilding", session_minutes: 90, max_exercises: max }, commercial, "ppl", 0, {});
+    const lifts = day.exercises.filter((e) => e.role !== "finisher");
+    assert.ok(lifts.length <= max, `${max}: ${lifts.length}`);
+    assert.ok(lifts.some((e) => e.role === "main"));
+  }
+});
+
+test("trimming a workout in progress keeps what is done and fits the time left", async () => {
+  const { trimToFit } = await import("../src/lib/generator");
+  const day = generateSplitDay({ ...base, goal: "bodybuilding", session_minutes: 75 }, commercial, "ppl", 0, {});
+  const done = new Set([day.exercises[0].exercise_id, day.exercises[1].exercise_id]);
+  const trimmed = trimToFit(day.exercises, 15 * 60, done);
+  // Done exercises are untouched and stay first.
+  assert.deepEqual(trimmed.slice(0, 2), day.exercises.slice(0, 2));
+  const rest = trimmed.filter((e) => !done.has(e.exercise_id));
+  const seconds = rest.reduce((s, it) => s + (it.minutes ? it.minutes * 60 : it.sets * (45 + it.rest_seconds) + 60), 0);
+  assert.ok(seconds <= 15 * 60, `rest takes ${seconds}s`);
+  assert.ok(rest.length < day.exercises.length - 2, "something was trimmed");
+  // Plenty of time: nothing changes.
+  assert.deepEqual(trimToFit(day.exercises, 120 * 60, done), day.exercises);
+});

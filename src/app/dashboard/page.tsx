@@ -11,6 +11,7 @@ import {
   STYLE_FOR_GOAL,
   estimateMinutes,
   findSubstitute,
+  trimToFit,
   generateSplitDay,
   type GeneratorProfile,
 } from "@/lib/generator";
@@ -119,6 +120,16 @@ function Dashboard() {
   const [rest, setRest] = useState<{ end: number; total: number; name: string } | null>(null);
   const [tick, setTick] = useState(clock);
   const [restOver, setRestOver] = useState(false);
+  // 0 means as many exercises as fit the time.
+  const [maxExercises, setMaxExercises] = useState(0);
+  const workoutStarted = saved?.started_at ?? null;
+
+  // The workout clock ticks once a second while a workout is running.
+  useEffect(() => {
+    if (!workoutStarted) return;
+    const timer = setInterval(() => setTick(clock()), 1000);
+    return () => clearInterval(timer);
+  }, [workoutStarted]);
 
   useEffect(() => {
     if (!rest) return;
@@ -138,7 +149,12 @@ function Dashboard() {
   const equipment = gymEquipment(state, gym);
   const available = new Set(equipment.map((item) => item.id));
   const history = lastResults(state.log);
-  const profile: GeneratorProfile = { ...prefs, goal, session_minutes: minutes };
+  const profile: GeneratorProfile = {
+    ...prefs,
+    goal,
+    session_minutes: minutes,
+    max_exercises: maxExercises || undefined,
+  };
   const stats = computeStats(state.log, units, now);
   const sets = weeklySets(state.log, now);
 
@@ -228,6 +244,53 @@ function Dashboard() {
     });
   }
 
+  function startClock() {
+    const t = clock();
+    setTick(t);
+    patchSession((s) => ({ started_at: s.started_at ?? t }));
+  }
+
+  /** Trim the exercises not yet started so the workout ends at its planned time. */
+  function trimRest() {
+    if (!saved || !saved.started_at) return;
+    const now = clock();
+    const keep = new Set(
+      saved.day.exercises.filter((it) => entriesFor(saved, it.exercise_id).some((e) => e.done)).map((it) => it.exercise_id),
+    );
+    // Time still owed to exercises already under way.
+    const owed = saved.day.exercises
+      .filter((it) => keep.has(it.exercise_id))
+      .reduce((sum, it) => {
+        const list = entriesFor(saved, it.exercise_id);
+        const left = list.filter((e) => !e.done).length / Math.max(1, list.length);
+        return sum + left * itemMinutes(it) * 60;
+      }, 0);
+    const plannedEnd = saved.started_at + total * 60000;
+    const secondsLeft = (plannedEnd - now) / 1000 - owed;
+    const before = saved.day.exercises;
+    const after = trimToFit(before, secondsLeft, keep);
+    const dropped = before.filter((b) => !after.some((a) => a.exercise_id === b.exercise_id));
+    const setsCut = after.reduce((n, a) => n + Math.max(0, (before.find((b) => b.exercise_id === a.exercise_id)?.sets ?? a.sets) - a.sets), 0);
+    if (!dropped.length && !setsCut) {
+      setNotice("Nothing left to trim without cutting main lifts. Keep rests short to catch up.");
+      return;
+    }
+    patchSession((s) => {
+      const entries = { ...s.entries };
+      for (const d of dropped) delete entries[d.exercise_id];
+      for (const a of after) {
+        const list = entriesFor(s, a.exercise_id);
+        if (!a.minutes && list.length > a.sets) entries[a.exercise_id] = list.slice(0, Math.max(a.sets, list.filter((e) => e.done).length));
+      }
+      return { day: { ...s.day, exercises: after }, entries };
+    });
+    const parts = [
+      dropped.length ? `dropped ${dropped.map((d) => EXERCISES_BY_ID[d.exercise_id].name).join(", ")}` : "",
+      setsCut ? `cut ${setsCut} ${setsCut === 1 ? "set" : "sets"}` : "",
+    ].filter(Boolean);
+    setNotice(`Trimmed to finish on time: ${parts.join(" and ")}.`);
+  }
+
   function finish() {
     if (!saved) return;
     const end = clock();
@@ -274,6 +337,37 @@ function Dashboard() {
     elapsed += itemMinutes(item);
     return at;
   });
+  // Pace: where the clock says you are against where the plan says you should be.
+  const pace = (() => {
+    if (!saved || !saved.started_at || !timeline) return null;
+    const elapsed = Math.max(0, (tick - saved.started_at) / 60000);
+    const current = saved.day.exercises.findIndex((it) => !entriesFor(saved, it.exercise_id).every((e) => e.done));
+    let planned = total;
+    if (current >= 0) {
+      const it = saved.day.exercises[current];
+      const list = entriesFor(saved, it.exercise_id);
+      planned = timeline[current] + (list.filter((e) => e.done).length / Math.max(1, list.length)) * itemMinutes(it);
+    }
+    // During the warm-up, before the first set, you can't be ahead yet.
+    const warmingUp = current === 0 && !entriesFor(saved, saved.day.exercises[0].exercise_id).some((e) => e.done);
+    const behind = warmingUp ? Math.max(0, elapsed - planned) : elapsed - planned;
+    return {
+      elapsed,
+      behind,
+      current,
+      plannedEnd: saved.started_at + total * 60000,
+      projectedEnd: tick + Math.max(0, total - planned) * 60000,
+    };
+  })();
+  // Once the workout clock runs, the schedule follows the real start time.
+  const startHHMM = saved?.started_at
+    ? (() => {
+        const d = new Date(saved.started_at);
+        return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      })()
+    : (saved?.start ?? "00:00");
+  const at = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
   const style = saved ? (SPLITS_BY_ID[saved.day.split ?? ""]?.days[saved.day.day_index ?? 0]?.style ?? STYLE_FOR_GOAL[saved.goal]) : null;
   const sheetItem = saved?.day.exercises.find((e) => e.exercise_id === sheet);
 
@@ -351,6 +445,25 @@ function Dashboard() {
               Duration: <span className="num text-2xl">{minutes}</span> min
             </label>
             <input id="duration" type="range" min={20} max={120} step={5} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
+          </div>
+
+          <div>
+            <label className="field-label" htmlFor="max-exercises">
+              Exercises
+            </label>
+            <select
+              id="max-exercises"
+              className="input"
+              value={maxExercises}
+              onChange={(e) => setMaxExercises(Number(e.target.value))}
+            >
+              <option value={0}>As many as fit</option>
+              {[3, 4, 5, 6, 7, 8].map((n) => (
+                <option key={n} value={n}>
+                  At most {n}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -460,7 +573,7 @@ function Dashboard() {
                     <h2 className="display">{saved.day.focus}</h2>
                     <p className="muted">
                       {SPLITS_BY_ID[saved.day.split ?? ""]?.name ?? "Workout"} · {GOAL_NAME[saved.goal]} ·{" "}
-                      {clockTime(saved.start, 0)} to {clockTime(saved.start, total)}
+                      {clockTime(startHHMM, 0)} to {clockTime(startHHMM, total)}
                     </p>
                   </div>
                   <dl className="flex gap-6">
@@ -478,6 +591,51 @@ function Dashboard() {
                     </div>
                   </dl>
                 </div>
+                {!saved.started_at ? (
+                  <div className="well flex flex-wrap items-center justify-between gap-3">
+                    <p className="small">Start the clock when you begin your warm-up to keep pace with the plan.</p>
+                    <button className="btn btn-go btn-sm" onClick={startClock}>
+                      Start workout
+                    </button>
+                  </div>
+                ) : (
+                  pace && (
+                    <div className="well flex flex-col gap-3" aria-live="off">
+                      <div className="flex flex-wrap items-end justify-between gap-4">
+                        <div>
+                          <p className="muted small">Workout clock</p>
+                          <p className="num text-4xl">{formatClock(Math.floor(pace.elapsed * 60))}</p>
+                        </div>
+                        <div className="text-right">
+                          <p
+                            className="font-semibold"
+                            style={{ color: pace.behind > 2 ? "var(--plate-red)" : pace.behind < -2 ? "var(--plate-green)" : "var(--chalk)" }}
+                          >
+                            {Math.abs(pace.behind) <= 2
+                              ? "On pace"
+                              : pace.behind > 0
+                                ? `${Math.round(pace.behind)} min behind`
+                                : `${Math.round(-pace.behind)} min ahead`}
+                          </p>
+                          <p className="muted small">
+                            Planned finish {at(pace.plannedEnd)} · at this pace {at(pace.projectedEnd)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="meter" aria-hidden>
+                        <span style={{ width: `${Math.min(100, (pace.elapsed / Math.max(1, total)) * 100)}%`, "--meter-color": pace.behind > 2 ? "var(--plate-red)" : "var(--plate-yellow)" } as React.CSSProperties} />
+                      </div>
+                      {pace.behind > 5 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="small">Running long. Trim the exercises you haven&apos;t started so you finish on time?</p>
+                          <button className="btn btn-sm" onClick={trimRest}>
+                            Trim to finish on time
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                )}
                 {style && (
                   <p className="small muted">
                     <strong className="text-[var(--chalk)]">{STYLE_INFO[style].name}:</strong> {STYLE_INFO[style].about}
@@ -489,7 +647,7 @@ function Dashboard() {
 
               <ol className="flex flex-col gap-2">
                 <li className="well flex items-center gap-4">
-                  <span className="num w-16 shrink-0 text-lg">{clockTime(saved.start, 0)}</span>
+                  <span className="num w-16 shrink-0 text-lg">{clockTime(startHHMM, 0)}</span>
                   <span>
                     <span className="block font-semibold">Warm-up, 5 minutes</span>
                     <span className="muted small">Easy cardio, then two light sets of your first exercise.</span>
@@ -501,10 +659,12 @@ function Dashboard() {
                   const entries = entriesFor(saved, item.exercise_id);
                   const role = item.role ?? "accessory";
                   const done = entries.length > 0 && entries.every((e) => e.done);
+                  const isCurrent = pace?.current === i;
+                  const moveOnBy = saved.started_at ? at(saved.started_at + (timeline![i] + itemMinutes(item)) * 60000) : null;
                   return (
                     <li key={item.exercise_id} className="panel flex flex-col gap-3 p-4" style={done ? { outline: "1.5px solid var(--plate-green)" } : undefined}>
                       <div className="flex items-start gap-3 sm:gap-4">
-                        <span className="num w-16 shrink-0 pt-0.5 text-lg">{clockTime(saved.start, timeline![i])}</span>
+                        <span className="num w-16 shrink-0 pt-0.5 text-lg">{clockTime(startHHMM, timeline![i])}</span>
                         <button
                           className="well hidden h-16 w-20 shrink-0 p-1 sm:block"
                           onClick={() => setSheet(item.exercise_id)}
@@ -517,6 +677,9 @@ function Dashboard() {
                             <span className="tag-dot" style={{ color: ROLE_COLOR[role] }} />
                             {ROLE_INFO[role].name}
                             {item.swapped_from && <span className="muted"> · swapped in</span>}
+                            {isCurrent && moveOnBy && (
+                              <span style={{ color: "var(--plate-yellow)" }}> · now, move on by {moveOnBy}</span>
+                            )}
                           </p>
                           <h3>
                             <button className="text-left underline decoration-[var(--edge)] underline-offset-4" onClick={() => setSheet(item.exercise_id)}>

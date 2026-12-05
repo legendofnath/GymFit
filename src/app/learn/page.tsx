@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ExerciseSheet, MUSCLE_NAME } from "@/components/ExerciseSheet";
+import { MuscleExplorer } from "@/components/MuscleExplorer";
 import { EXERCISES, PATTERN_INFO } from "@/lib/exercises";
 import { PRESCRIPTION } from "@/lib/generator";
 import { WEEKLY_TARGET } from "@/lib/history";
@@ -32,8 +33,11 @@ export default function LearnPage() {
     <div className="flex flex-col gap-12">
       <div className="flex flex-col gap-3">
         <h1 className="display">Learn</h1>
-        <p className="lede">How your workouts are built, and what to know to get the most from them.</p>
+        <p className="lede">Muscles and how to train them, how your workouts are built, and what to know to get the most from them.</p>
       </div>
+
+      {/* Rendered in the browser only: it reads the clock and your saved workouts. */}
+      {state.hydrated && <MuscleExplorer />}
 
       <section className="flex flex-col gap-4">
         <h2 className="display">How GymFit builds a workout</h2>

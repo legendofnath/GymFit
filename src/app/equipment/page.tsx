@@ -70,7 +70,7 @@ export default function EquipmentPage() {
   const stats = active ? statsFor(active.id) : null;
   const source = active ? atGym.get(active.id) : undefined;
   const present = source !== undefined;
-  const color = active ? CATEGORY_COLOR[active.category] : "var(--plate-yellow)";
+  const color = active ? CATEGORY_COLOR[active.category] : "var(--accent)";
 
   return (
     <div className="flex flex-col gap-6">

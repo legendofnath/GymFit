@@ -48,9 +48,9 @@ export function MuscleMap({
   heat?: Partial<Record<Muscle, number>>;
 }) {
   const fill = (m: Muscle) => {
-    if (m === selected) return "var(--plate-yellow)";
-    if (heat) return `color-mix(in srgb, var(--plate-yellow) ${Math.round((heat[m] ?? 0) * 70)}%, #4a5668)`;
-    return "#4a5668";
+    if (m === selected) return "var(--accent)";
+    if (heat) return `color-mix(in srgb, var(--accent) ${Math.round((heat[m] ?? 0) * 70)}%, #c5cdd8)`;
+    return "#c5cdd8";
   };
 
   return (

@@ -41,7 +41,7 @@ export default function Home() {
       </div>
       <div
         className="stage grid grid-cols-2 gap-2 p-4"
-        style={{ "--stage-glow": "var(--plate-yellow)" } as React.CSSProperties}
+        style={{ "--stage-glow": "var(--accent)" } as React.CSSProperties}
       >
         {["barbell", "power_rack", "cable_station", "kettlebells"].map((id) => (
           <EquipmentArt key={id} id={id} className="w-full" />

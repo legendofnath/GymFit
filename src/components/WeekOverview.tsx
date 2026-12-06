@@ -59,12 +59,12 @@ export function WeekOverview({ logs, units, goal, now }: { logs: WorkoutLog[]; u
           <li
             key={key}
             className="flex flex-col items-center gap-1 rounded-[10px] px-1 py-2 text-center"
-            style={{ background: dl.length ? "color-mix(in srgb, var(--plate-yellow) 18%, var(--steel-2))" : "var(--steel-2)" }}
+            style={{ background: dl.length ? "color-mix(in srgb, var(--accent) 18%, var(--steel-2))" : "var(--steel-2)" }}
             title={dl.length ? dl.map((l) => l.focus).join(", ") : "Rest"}
           >
             <span className="muted text-xs">{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
             <span className="num text-lg leading-none">{d.getDate()}</span>
-            <span className="text-[10px] leading-tight" style={{ color: dl.length ? "var(--plate-yellow)" : "var(--slate)" }}>
+            <span className="text-[10px] leading-tight" style={{ color: dl.length ? "var(--accent)" : "var(--slate)" }}>
               {dl.length ? `${dl[0].focus.split(/[ ,]/)[0]}${dl.length > 1 ? ` +${dl.length - 1}` : ""}` : "Rest"}
             </span>
           </li>

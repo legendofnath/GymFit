@@ -45,7 +45,7 @@ export default function LearnPage() {
         <ol className="flex max-w-3xl flex-col gap-3">
           {STEPS.map((step, i) => (
             <li key={i} className="flex gap-4">
-              <span className="num w-6 shrink-0 text-2xl" style={{ color: "var(--plate-yellow)" }}>
+              <span className="num w-6 shrink-0 text-2xl" style={{ color: "var(--accent)" }}>
                 {i + 1}
               </span>
               <span>{step}</span>

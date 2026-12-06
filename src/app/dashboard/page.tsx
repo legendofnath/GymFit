@@ -554,7 +554,7 @@ function Dashboard() {
           aria-label="Workout settings"
         >
           {todayPlanned ? (
-            <div className="well flex flex-col gap-2" style={{ outline: "1.5px solid var(--plate-yellow)" }}>
+            <div className="well flex flex-col gap-2" style={{ outline: "1.5px solid var(--accent)" }}>
               <p className="small font-semibold">Today&apos;s plan: {todayPlanned.day.focus}</p>
               {todayPlanned.log_id ? (
                 <p className="muted small">Done and logged.</p>
@@ -607,7 +607,7 @@ function Dashboard() {
                   <span>
                     {d.name}
                     {i === recommendation.dayIndex && <span className="sr-only"> (recommended)</span>}
-                    {i === recommendation.dayIndex && <span aria-hidden className="ml-1.5 inline-block h-2 w-2 rounded-full" style={{ background: "var(--plate-yellow)" }} />}
+                    {i === recommendation.dayIndex && <span aria-hidden className="ml-1.5 inline-block h-2 w-2 rounded-full" style={{ background: "var(--accent)" }} />}
                   </span>
                 </label>
               ))}
@@ -645,7 +645,7 @@ function Dashboard() {
               <input
                 type="checkbox"
                 className="h-5 w-5"
-                style={{ accentColor: "var(--plate-yellow)" }}
+                style={{ accentColor: "var(--accent)" }}
                 checked={lighter}
                 onChange={(e) => setLighter(e.target.checked)}
               />
@@ -751,7 +751,7 @@ function Dashboard() {
                 )}
               </dl>
               {records.length > 0 && (
-                <div className="well flex flex-col gap-1" style={{ outline: "1.5px solid var(--plate-yellow)" }}>
+                <div className="well flex flex-col gap-1" style={{ outline: "1.5px solid var(--accent)" }}>
                   <p className="font-semibold">
                     {records.length === 1 ? "New personal record" : `${records.length} new personal records`}
                   </p>
@@ -823,7 +823,7 @@ function Dashboard() {
                     </button>
                   </div>
                 ) : leftOpen && lastAt ? (
-                  <div className="well flex flex-col gap-3" role="alert" style={{ outline: "1.5px solid var(--plate-yellow)" }}>
+                  <div className="well flex flex-col gap-3" role="alert" style={{ outline: "1.5px solid var(--accent)" }}>
                     <div>
                       <p className="font-semibold">Did you forget to finish?</p>
                       <p className="small muted">
@@ -975,7 +975,7 @@ function Dashboard() {
                           )}
                           {pr && pr.records[0] && (
                             <p className="small mt-0.5">
-                              <span style={{ color: "var(--plate-yellow)" }}>Record</span> {pr.records[0].value}
+                              <span style={{ color: "var(--accent)" }}>Record</span> {pr.records[0].value}
                               {pr.kind === "weighted" && workingWeight > 0 && (
                                 <span className="muted">
                                   {workingWeight > pr.heaviest
@@ -1052,7 +1052,7 @@ function Dashboard() {
                                 <button
                                   className={`btn btn-sm ${timed && !entry.done ? "" : "ml-auto"}`}
                                   aria-pressed={entry.done}
-                                  style={entry.done ? { background: "var(--plate-green)", borderColor: "var(--plate-green)", color: "var(--iron)" } : undefined}
+                                  style={entry.done ? { background: "var(--plate-green)", borderColor: "var(--plate-green)", color: "#fff" } : undefined}
                                   onClick={() => setEntry(item.exercise_id, n, { done: !entry.done })}
                                 >
                                   {entry.done ? "Done" : "Log"}
@@ -1161,7 +1161,7 @@ function Dashboard() {
                               <button
                                 className="btn btn-sm"
                                 aria-pressed={pinnedHere.has(item.exercise_id)}
-                                style={pinnedHere.has(item.exercise_id) ? { borderColor: "var(--plate-yellow)", color: "var(--plate-yellow)" } : undefined}
+                                style={pinnedHere.has(item.exercise_id) ? { borderColor: "var(--accent)", color: "var(--accent)" } : undefined}
                                 onClick={() => togglePin(item.exercise_id)}
                               >
                                 {pinnedHere.has(item.exercise_id) ? "Kept every week" : "Keep every week"}

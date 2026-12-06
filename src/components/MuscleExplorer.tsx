@@ -137,7 +137,7 @@ export function MuscleExplorer() {
                 <input
                   type="checkbox"
                   className="h-5 w-5"
-                  style={{ accentColor: "var(--plate-yellow)" }}
+                  style={{ accentColor: "var(--accent)" }}
                   checked={gymOnly}
                   onChange={(e) => setGymOnly(e.target.checked)}
                 />

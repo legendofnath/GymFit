@@ -88,7 +88,7 @@ export function ExercisePicker({
           </select>
           {available && (
             <label className="flex items-center gap-2 small">
-              <input type="checkbox" className="h-5 w-5" style={{ accentColor: "var(--plate-yellow)" }} checked={gymOnly} onChange={(e) => setGymOnly(e.target.checked)} />
+              <input type="checkbox" className="h-5 w-5" style={{ accentColor: "var(--accent)" }} checked={gymOnly} onChange={(e) => setGymOnly(e.target.checked)} />
               Only what my gym has
             </label>
           )}

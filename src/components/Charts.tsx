@@ -35,14 +35,14 @@ export function MuscleSetsChart({
               <span className="relative h-5 rounded-[4px]" style={{ background: "var(--steel-2)" }}>
                 <span
                   className="absolute inset-y-0 rounded-[4px]"
-                  style={{ left: pct(target[0]), width: pct(target[1] - target[0]), background: "rgba(236,238,232,0.09)" }}
+                  style={{ left: pct(target[0]), width: pct(target[1] - target[0]), background: "rgba(16,24,32,0.07)" }}
                 />
                 <span
                   className="absolute inset-y-1 left-0 rounded-r-[4px]"
                   style={{
                     width: pct(v),
                     minWidth: v > 0 ? 3 : 0,
-                    background: status === "in" ? "var(--plate-yellow)" : "color-mix(in srgb, var(--plate-yellow) 55%, var(--steel-2))",
+                    background: status === "in" ? "var(--accent)" : "color-mix(in srgb, var(--accent) 55%, var(--steel-2))",
                   }}
                 />
               </span>
@@ -84,7 +84,7 @@ export function VolumeChart({
           <div key={i} className="group relative flex h-full flex-1 flex-col justify-end" title={`${p.title}: ${p.value.toLocaleString()} ${unit}`}>
             <span
               className="block w-full rounded-t-[4px]"
-              style={{ height: `${Math.max(2, (p.value / max) * 100)}%`, background: "var(--plate-yellow)" }}
+              style={{ height: `${Math.max(2, (p.value / max) * 100)}%`, background: "var(--accent)" }}
             />
             <span className="pointer-events-none absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-md px-2 py-0.5 text-xs group-hover:block" style={{ background: "var(--chalk)", color: "var(--iron)" }}>
               {p.value.toLocaleString()}
@@ -148,12 +148,12 @@ export function ProgressChart({
         {[lo, hi].map((v, i) => (
           <line key={i} x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--edge)" strokeWidth={1} strokeDasharray={i ? "3 4" : undefined} />
         ))}
-        <path d={path} fill="none" stroke="var(--plate-yellow)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {points.map((p, i) => (
           <g key={i} className="progress-point" tabIndex={0}>
             <title>{`${p.title}: ${p.value} ${unitLabel}`}</title>
             <circle cx={x(i)} cy={y(p.value)} r={12} fill="transparent" />
-            <circle cx={x(i)} cy={y(p.value)} r={4.5} fill="var(--plate-yellow)" stroke="var(--steel)" strokeWidth={2} />
+            <circle cx={x(i)} cy={y(p.value)} r={4.5} fill="var(--accent)" stroke="var(--steel)" strokeWidth={2} />
           </g>
         ))}
         <text x={x(last)} y={y(points[last].value) - 10} textAnchor="end" fill="var(--chalk)" fontSize="12" fontWeight="600">

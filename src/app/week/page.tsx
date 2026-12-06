@@ -218,7 +218,7 @@ function Week() {
                   <li key={wd} className="well flex items-center justify-between gap-3 py-3">
                     <span className="small">
                       <span className="font-semibold">{label}</span>
-                      {wd === todayWeekday && <span style={{ color: "var(--plate-yellow)" }}> · today</span>}
+                      {wd === todayWeekday && <span style={{ color: "var(--accent)" }}> · today</span>}
                     </span>
                     <span className="muted small">Rest</span>
                   </li>
@@ -226,10 +226,10 @@ function Week() {
               }
               const i = planned.index;
               const status = planned.log_id ? "Done" : wd === todayWeekday ? "Today" : wd < todayWeekday ? "Missed" : "Upcoming";
-              const color = status === "Done" ? "var(--plate-green)" : status === "Today" ? "var(--plate-yellow)" : status === "Missed" ? "var(--plate-red)" : "var(--slate)";
+              const color = status === "Done" ? "var(--plate-green)" : status === "Today" ? "var(--accent)" : status === "Missed" ? "var(--plate-red)" : "var(--slate)";
               const expanded = open === i;
               return (
-                <li key={wd} className="panel flex flex-col gap-3 p-4" style={status === "Today" ? { outline: "1.5px solid var(--plate-yellow)" } : undefined}>
+                <li key={wd} className="panel flex flex-col gap-3 p-4" style={status === "Today" ? { outline: "1.5px solid var(--accent)" } : undefined}>
                   <button className="flex w-full items-start justify-between gap-3 text-left" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : i)}>
                     <span>
                       <span className="muted small block">{label}</span>

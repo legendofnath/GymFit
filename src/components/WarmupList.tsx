@@ -13,7 +13,7 @@ export function WarmupList({ items, available, flat = false }: { items: Warmup[]
           <li key={x.id} className={flat ? "flex flex-col gap-1 border-t py-3" : "well flex flex-col gap-1"} style={flat ? { borderColor: "var(--edge)" } : undefined}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className="font-semibold">{x.name}</span>
-              <span className="num text-lg" style={{ color: "var(--plate-yellow)" }}>
+              <span className="num text-lg" style={{ color: "var(--accent)" }}>
                 {x.dose}
               </span>
             </div>

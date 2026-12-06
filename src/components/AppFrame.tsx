@@ -22,7 +22,7 @@ const PHONE_TOP = LINKS.slice(4);
 export function Logo() {
   return (
     <span className="display text-3xl">
-      Gym<span style={{ color: "var(--plate-yellow)" }}>Fit</span>
+      Gym<span style={{ color: "var(--accent)" }}>Fit</span>
     </span>
   );
 }

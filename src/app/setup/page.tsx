@@ -144,7 +144,7 @@ function SetupForm() {
             <li
               key={n}
               className="h-1.5 flex-1 rounded-full"
-              style={{ background: n <= step ? "var(--plate-yellow)" : "var(--steel-2)" }}
+              style={{ background: n <= step ? "var(--accent)" : "var(--steel-2)" }}
               aria-current={n === step ? "step" : undefined}
             >
               <span className="sr-only">Step {n} of 2</span>
@@ -447,7 +447,7 @@ function SetupForm() {
               <input
                 type="checkbox"
                 className="mt-1 h-5 w-5 shrink-0"
-                style={{ accentColor: "var(--plate-yellow)" }}
+                style={{ accentColor: "var(--accent)" }}
                 required
                 checked={agreed}
                 onChange={(e) => setAgreed(e.target.checked)}

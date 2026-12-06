@@ -10,14 +10,14 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "GymFit",
   description: "Workouts built from the equipment at your gym.",
-  appleWebApp: { capable: true, title: "GymFit", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "GymFit", statusBarStyle: "default" },
   icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#161c24",
+  themeColor: "#e9edf2",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

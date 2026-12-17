@@ -141,6 +141,10 @@ function Dashboard() {
   // 0 means as many exercises as fit the time.
   const [maxExercises, setMaxExercises] = useState(0);
   const [lighter, setLighter] = useState(false);
+  // On phones, statistics and workout settings start collapsed so the next workout comes first.
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [musclesOpen, setMusclesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [picker, setPicker] = useState(false);
   const [moreFor, setMoreFor] = useState<string | null>(null);
   const [saveName, setSaveName] = useState<string | null>(null);
@@ -215,6 +219,15 @@ function Dashboard() {
   const todayIndex = plan ? plan.days.findIndex((d) => d.weekday === todayWeekday) : -1;
   const todayPlanned = todayIndex >= 0 ? plan!.days[todayIndex] : null;
   const sets = weeklySets(state.log, now);
+  const chosenDay = split.days[dayIndex % split.days.length];
+  const settingsSummary = [split.name, chosenDay.name, `${minutes} min`, GOAL_NAME[goal], lighter ? "lighter" : null]
+    .filter(Boolean)
+    .join(" · ");
+
+  function openSettings() {
+    setSettingsOpen(true);
+    requestAnimationFrame(() => document.getElementById("workout-settings")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
 
   function chooseSplit(id: string) {
     saveSplit(id);
@@ -529,10 +542,90 @@ function Dashboard() {
         <h1 className="display">{saved ? saved.day.focus : "Today's workout"}</h1>
       </div>
 
+      {/* Phones: the next workout comes first, with one tap to build or start it. */}
+      {!saved && !finished && (
+        <section
+          className="panel flex flex-col gap-3 lg:hidden"
+          aria-label="Next workout"
+          style={{ outline: "1.5px solid var(--accent)" }}
+        >
+          {todayPlanned ? (
+            <>
+              <p className="muted small">Today&apos;s plan</p>
+              <h2 className="display">{todayPlanned.day.focus}</h2>
+              {todayPlanned.log_id ? (
+                <p className="muted small">Done and logged. Nice work.</p>
+              ) : (
+                <p className="muted small">
+                  {todayPlanned.day.exercises.length === 1 ? "1 exercise" : `${todayPlanned.day.exercises.length} exercises`} · about {estimateMinutes(todayPlanned.day)} min
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="muted small">{dayIndex % split.days.length === recommendation.dayIndex ? "Next up" : "Your pick"}</p>
+              <h2 className="display">{chosenDay.name}</h2>
+              {dayIndex % split.days.length === recommendation.dayIndex && recommendation.reason && (
+                <p className="small">{recommendation.reason}</p>
+              )}
+              <p className="muted small">
+                {minutes} min · {GOAL_NAME[goal]}
+                {lighter ? " · lighter session" : ""}
+              </p>
+            </>
+          )}
+          {todayPlanned && !todayPlanned.log_id ? (
+            <button className="btn btn-go w-full" onClick={() => startPlanned(todayIndex)}>
+              Start today&apos;s workout
+            </button>
+          ) : (
+            <button className="btn btn-go w-full" onClick={() => generate()}>
+              Build workout
+            </button>
+          )}
+          <div className="grid grid-cols-3 gap-2">
+            <button className="btn btn-sm" onClick={openSettings}>
+              Settings
+            </button>
+            <button className="btn btn-sm" onClick={() => buildOwn()}>
+              Build my own
+            </button>
+            <Link href="/week" className="btn btn-sm">
+              Week plan
+            </Link>
+          </div>
+          {lighterDue && !lighter && (
+            <p className="muted small">
+              You&apos;ve trained {stats.streakWeeks} weeks in a row. A lighter session is under Settings.
+            </p>
+          )}
+        </section>
+      )}
+
       <InstallCard />
 
       {/* Statistics */}
-      <section aria-label="Your training" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <button
+        type="button"
+        className="panel flex items-center justify-between gap-3 px-4 py-3 text-left lg:hidden"
+        aria-expanded={statsOpen}
+        aria-controls="training-stats"
+        onClick={() => setStatsOpen((o) => !o)}
+      >
+        <span className="flex flex-col">
+          <span className="small font-semibold">Your training</span>
+          <span className="muted small">
+            {stats.workoutsThisWeek === 1 ? "1 workout" : `${stats.workoutsThisWeek} workouts`} this week ·{" "}
+            {stats.streakWeeks === 1 ? "1-week streak" : `${stats.streakWeeks}-week streak`}
+          </span>
+        </span>
+        <span className="small underline underline-offset-4">{statsOpen ? "Hide" : "Show"}</span>
+      </button>
+      <section
+        id="training-stats"
+        aria-label="Your training"
+        className={`${statsOpen ? "grid" : "hidden"} grid-cols-2 gap-2 sm:grid-cols-5 lg:grid`}
+      >
         {[
           { label: "Workouts this week", value: stats.workoutsThisWeek },
           { label: "Gym days, 30 days", value: stats.daysLast30 },
@@ -554,7 +647,7 @@ function Dashboard() {
           aria-label="Workout settings"
         >
           {todayPlanned ? (
-            <div className="well flex flex-col gap-2" style={{ outline: "1.5px solid var(--accent)" }}>
+            <div className="well hidden flex-col gap-2 lg:flex" style={{ outline: "1.5px solid var(--accent)" }}>
               <p className="small font-semibold">Today&apos;s plan: {todayPlanned.day.focus}</p>
               {todayPlanned.log_id ? (
                 <p className="muted small">Done and logged.</p>
@@ -570,7 +663,7 @@ function Dashboard() {
               </Link>
             </div>
           ) : (
-            <div className="well flex flex-col gap-1">
+            <div className="well hidden flex-col gap-1 lg:flex">
               <p className="small font-semibold">Next up: {split.days[recommendation.dayIndex].name}</p>
               <p className="muted small">{recommendation.reason}</p>
               <Link href="/week" className="small underline underline-offset-4">
@@ -579,6 +672,21 @@ function Dashboard() {
             </div>
           )}
 
+          <button
+            type="button"
+            className="flex items-center justify-between gap-3 text-left lg:hidden"
+            aria-expanded={settingsOpen}
+            aria-controls="workout-settings"
+            onClick={() => setSettingsOpen((o) => !o)}
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="small font-semibold">Workout settings</span>
+              <span className="muted small">{settingsSummary}</span>
+            </span>
+            <span className="small shrink-0 underline underline-offset-4">{settingsOpen ? "Hide" : "Change"}</span>
+          </button>
+
+          <div id="workout-settings" className={`${settingsOpen ? "flex" : "hidden"} scroll-mt-4 flex-col gap-6 lg:flex`}>
           <div>
             <label className="field-label" htmlFor="split">
               Training split
@@ -678,6 +786,7 @@ function Dashboard() {
               </select>
             </div>
           </div>
+          </div>
 
           {confirmDiscard !== false ? (
             <div className="well flex flex-col gap-3" role="alert">
@@ -702,7 +811,7 @@ function Dashboard() {
               </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className={`${!saved && !settingsOpen ? "hidden lg:flex" : "flex"} flex-col gap-2`}>
               <button className="btn btn-go w-full" onClick={() => generate()}>
                 {saved ? "Build a new workout" : "Build workout"}
               </button>
@@ -780,7 +889,7 @@ function Dashboard() {
           )}
 
           {!saved && !finished && (
-            <div className="panel flex min-h-64 flex-col items-start justify-center gap-3">
+            <div className="panel hidden min-h-64 flex-col items-start justify-center gap-3 lg:flex">
               <h2 className="display">Ready when you are</h2>
               <p className="lede">
                 Your next day is {split.days[recommendation.dayIndex].name}. Pick how long you have, then build the
@@ -1235,15 +1344,26 @@ function Dashboard() {
       <section className="panel flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="display">This week by muscle</h2>
+          <button
+            type="button"
+            className="small underline underline-offset-4 lg:hidden"
+            aria-expanded={musclesOpen}
+            aria-controls="muscle-sets"
+            onClick={() => setMusclesOpen((o) => !o)}
+          >
+            {musclesOpen ? "Hide" : "Show"}
+          </button>
+        </div>
+        <div id="muscle-sets" className={`${musclesOpen ? "flex" : "hidden"} flex-col gap-4 lg:flex`}>
+          {state.log.length ? (
+            <MuscleSetsChart sets={sets} target={WEEKLY_TARGET[prefs.goal]} />
+          ) : (
+            <p className="muted">Finish your first workout to see how your sets spread across muscles.</p>
+          )}
           <Link href="/learn#weekly-sets" className="small underline underline-offset-4">
             Why weekly sets matter
           </Link>
         </div>
-        {state.log.length ? (
-          <MuscleSetsChart sets={sets} target={WEEKLY_TARGET[prefs.goal]} />
-        ) : (
-          <p className="muted">Finish your first workout to see how your sets spread across muscles.</p>
-        )}
       </section>
 
       {(rest || restOver) && (

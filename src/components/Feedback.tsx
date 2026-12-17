@@ -6,7 +6,8 @@ import { isStandalone } from "@/lib/device";
 import { currentGym, useStore } from "@/lib/store";
 
 const EMAIL = process.env.NEXT_PUBLIC_FEEDBACK_EMAIL ?? "";
-const REPO = "https://github.com/legendofnath/PlateExpectations/issues/new";
+// The old repo address keeps working after the repo is renamed, because GitHub redirects it.
+const REPO = "https://github.com/legendofnath/GymFit/issues/new";
 const VERSION = (process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 7);
 
 /** A small link that opens a feedback form. The report includes device details and recent errors. */

@@ -60,7 +60,7 @@ export function BackupPanel() {
           type="file"
           accept="application/json,.json"
           className="sr-only"
-          aria-label="Choose a GymFit backup file"
+          aria-label="Choose a Plate Expectations backup file"
           onChange={(e) => choose(e.target.files?.[0])}
         />
       </div>

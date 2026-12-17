@@ -29,7 +29,7 @@ export default function Home() {
           Your workout.
         </h1>
         <p className="lede text-lg">
-          GymFit already knows what your gym has, so every workout it builds is one you can do start
+          Plate Expectations already knows what your gym has, so every workout it builds is one you can do start
           to finish. No equipment lists to fill in.
         </p>
         <div className="flex flex-wrap gap-3">

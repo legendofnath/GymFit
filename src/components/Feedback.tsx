@@ -6,7 +6,7 @@ import { isStandalone } from "@/lib/device";
 import { currentGym, useStore } from "@/lib/store";
 
 const EMAIL = process.env.NEXT_PUBLIC_FEEDBACK_EMAIL ?? "";
-const REPO = "https://github.com/legendofnath/GymFit/issues/new";
+const REPO = "https://github.com/legendofnath/PlateExpectations/issues/new";
 const VERSION = (process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 7);
 
 /** A small link that opens a feedback form. The report includes device details and recent errors. */
@@ -45,7 +45,7 @@ function FeedbackSheet({ onClose }: { onClose: () => void }) {
     `Gym: ${currentGym(state)?.name ?? "none"}, workouts logged: ${state.log.length}`,
     errors.length ? `Recent errors:\n${errors.map((e) => `- ${new Date(e.at).toISOString()} ${e.page}: ${e.message}`).join("\n")}` : "Recent errors: none",
   ].join("\n");
-  const subject = `GymFit ${kind.toLowerCase()}: ${text.split("\n")[0].slice(0, 60) || "feedback"}`;
+  const subject = `Plate Expectations ${kind.toLowerCase()}: ${text.split("\n")[0].slice(0, 60) || "feedback"}`;
   const body = `${text}\n\n---\n${details}`;
 
   return (
@@ -69,7 +69,7 @@ function FeedbackSheet({ onClose }: { onClose: () => void }) {
         </div>
         <div>
           <label className="field-label" htmlFor="fb-text">
-            {kind === "Problem" ? "What happened, and what did you expect?" : kind === "Idea" ? "What would make GymFit better for you?" : "What's on your mind?"}
+            {kind === "Problem" ? "What happened, and what did you expect?" : kind === "Idea" ? "What would make Plate Expectations better for you?" : "What's on your mind?"}
           </label>
           <textarea id="fb-text" ref={ref} className="input min-h-32" value={text} onChange={(e) => setText(e.target.value)} />
         </div>

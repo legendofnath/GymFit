@@ -1,8 +1,8 @@
 import Link from "next/link";
 
-export const metadata = { title: "Health notice and privacy · GymFit" };
+export const metadata = { title: "Health notice and privacy · Plate Expectations" };
 
-/** Health notice, privacy and the basics of using GymFit. Plain language; a draft until reviewed. */
+/** Health notice, privacy and the basics of using Plate Expectations. Plain language; a draft until reviewed. */
 export default function LegalPage() {
   return (
     <article className="mx-auto flex max-w-2xl flex-col gap-6">
@@ -14,7 +14,7 @@ export default function LegalPage() {
       <section className="flex flex-col gap-3">
         <h2 className="display text-3xl">Health notice</h2>
         <p>
-          GymFit suggests workouts from general training guidelines. It is not medical advice, and it is not a doctor,
+          Plate Expectations suggests workouts from general training guidelines. It is not medical advice, and it is not a doctor,
           physical therapist or coach who knows your body.
         </p>
         <p>Talk to a doctor before starting or changing an exercise routine if any of these apply to you:</p>
@@ -34,14 +34,14 @@ export default function LegalPage() {
           barbell work. Suggested weights are estimates: start lighter if you are unsure, and change any weight or
           exercise that doesn&apos;t feel right. You train at your own risk.
         </p>
-        <p>GymFit is for people 18 and older.</p>
+        <p>Plate Expectations is for people 18 and older.</p>
       </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="display text-3xl">Privacy</h2>
         <p>
           You don&apos;t need an account. Everything you enter (your profile, gym, equipment changes, workouts and body
-          weight) is saved only in this browser on this device. GymFit has no server that receives it.
+          weight) is saved only in this browser on this device. Plate Expectations has no server that receives it.
         </p>
         <ul className="flex list-disc flex-col gap-1 pl-5">
           <li>
@@ -68,7 +68,7 @@ export default function LegalPage() {
       <section className="flex flex-col gap-3">
         <h2 className="display text-3xl">Gyms and equipment</h2>
         <p>
-          GymFit is not affiliated with, endorsed by or sponsored by LA Fitness or any other gym. Gym names are used only
+          Plate Expectations is not affiliated with, endorsed by or sponsored by LA Fitness or any other gym. Gym names are used only
           to identify locations. Equipment lists are best guesses and member edits, and may not match what a gym has on
           a given day.
         </p>

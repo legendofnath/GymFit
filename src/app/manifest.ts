@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "GymFit",
-    short_name: "GymFit",
+    name: "Plate Expectations",
+    short_name: "Plates",
     description: "Workouts built from the equipment at your gym.",
     start_url: "/dashboard",
     display: "standalone",

@@ -19,7 +19,7 @@ export function DeviceSetup() {
 }
 
 /**
- * Explains why to install GymFit to the home screen and how. On iPhone, data in
+ * Explains why to install Plate Expectations to the home screen and how. On iPhone, data in
  * a Safari tab can be cleared after a week without a visit; an installed app keeps it.
  */
 export function InstallCard() {
@@ -60,7 +60,7 @@ export function InstallCard() {
   return (
     <section className="panel flex flex-col gap-3" aria-labelledby="install-title" style={{ outline: "1.5px solid var(--plate-blue)" }}>
       <h2 id="install-title" className="text-lg font-semibold">
-        Add GymFit to your home screen
+        Add Plate Expectations to your home screen
       </h2>
       <p className="small">
         It opens like an app, works with no signal in the gym, and keeps your workouts safe.
@@ -70,7 +70,7 @@ export function InstallCard() {
         <ol className="small flex list-decimal flex-col gap-1 pl-5">
           <li>Tap the Share button at the bottom of Safari (the square with an arrow).</li>
           <li>Scroll down and tap Add to Home Screen.</li>
-          <li>Tap Add, then open GymFit from your home screen from now on.</li>
+          <li>Tap Add, then open Plate Expectations from your home screen from now on.</li>
         </ol>
       ) : deferred ? null : (
         <p className="small muted">In Chrome, open the menu (three dots) and tap Install app or Add to Home screen.</p>
@@ -86,7 +86,7 @@ export function InstallCard() {
               setHidden(isStandalone());
             }}
           >
-            Install GymFit
+            Install Plate Expectations
           </button>
         )}
         <button className="btn btn-sm" onClick={dismiss}>

@@ -1,5 +1,5 @@
-/* GymFit service worker: lets the app open and run with no signal. */
-const VERSION = "gymfit-v1";
+/* Plate Expectations service worker: lets the app open and run with no signal. */
+const VERSION = "plate-expectations-v1";
 const PAGES = ["/", "/dashboard", "/history", "/learn", "/week", "/equipment", "/gym", "/setup", "/legal", "/workouts"];
 
 self.addEventListener("install", (event) => {

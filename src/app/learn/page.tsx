@@ -15,7 +15,7 @@ import type { Muscle, Pattern } from "@/lib/types";
 const STEPS = [
   "Your split decides the day: which muscles and movement patterns get trained.",
   "Each day is a list of slots, such as a main horizontal press or a side-delt accessory.",
-  "For every slot, GymFit scores each exercise your gym can support. Standard, well-proven choices score highest; exercises you did recently lose points so sessions rotate; two very draining lifts in one session are avoided.",
+  "For every slot, Plate Expectations scores each exercise your gym can support. Standard, well-proven choices score highest; exercises you did recently lose points so sessions rotate; two very draining lifts in one session are avoided.",
   "Your goal sets the sets, reps and rest for each role, limited to what each exercise suits.",
   "If the session runs long, accessories go first, then sets are trimmed. Main lifts stay.",
   "After you log a workout, the next session picks targets from your results and the next day from what you have recovered from.",
@@ -41,7 +41,7 @@ export default function LearnPage() {
       {state.hydrated && <MuscleExplorer />}
 
       <section className="flex flex-col gap-4">
-        <h2 className="display">How GymFit builds a workout</h2>
+        <h2 className="display">How Plate Expectations builds a workout</h2>
         <ol className="flex max-w-3xl flex-col gap-3">
           {STEPS.map((step, i) => (
             <li key={i} className="flex gap-4">

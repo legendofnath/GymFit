@@ -22,7 +22,7 @@ const state: State = {
 
 test("a backup file round-trips everything except the workout in progress", () => {
   const { filename, text } = exportBackup(state, new Date(2026, 11, 4, 20, 30).getTime());
-  assert.equal(filename, "gymfit-backup-2026-12-04.json");
+  assert.equal(filename, "plate-expectations-backup-2026-12-04.json");
   const read = readBackup(text);
   assert.ok(read.ok);
   if (!read.ok) return;
@@ -33,11 +33,17 @@ test("a backup file round-trips everything except the workout in progress", () =
   assert.equal(read.data.gymId, state.gymId);
 });
 
-test("files that are not GymFit backups, or are damaged, are refused", () => {
+test("files that are not Plate Expectations backups, or are damaged, are refused", () => {
   assert.equal(readBackup("not json").ok, false);
   assert.equal(readBackup(JSON.stringify({ app: "Other", version: 1, data: {} })).ok, false);
-  assert.equal(readBackup(JSON.stringify({ app: "GymFit", version: 99, data: {} })).ok, false);
+  assert.equal(readBackup(JSON.stringify({ app: "Plate Expectations", version: 99, data: {} })).ok, false);
   const damaged = JSON.parse(exportBackup(state, 0).text);
   damaged.data.log.push({ id: 5 });
   assert.equal(readBackup(JSON.stringify(damaged)).ok, false);
+});
+
+test("backups made under the old GymFit name still import", () => {
+  const old = JSON.parse(exportBackup(state, 0).text);
+  old.app = "GymFit";
+  assert.equal(readBackup(JSON.stringify(old)).ok, true);
 });

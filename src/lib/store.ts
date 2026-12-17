@@ -119,6 +119,7 @@ export interface ExerciseTimer {
 }
 
 // Kept in the browser for now. Accounts and a database replace this in a later step.
+// Storage keys keep their names from before the rename, so saved data is not lost.
 const KEY = "fit3.state.v1";
 const SERVER: State = { hydrated: false, body: null, prefs: null, gymId: null, customGyms: [], edits: {}, session: null, log: [], bodyLog: [], plan: null };
 

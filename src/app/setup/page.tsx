@@ -285,7 +285,7 @@ function SetupForm() {
 
           {tooYoung && (
             <p className="well" role="alert">
-              GymFit is for people 18 and older for now.
+              Plate Expectations is for people 18 and older for now.
             </p>
           )}
 
@@ -394,7 +394,7 @@ function SetupForm() {
           <fieldset>
             <legend className="field-label">Starting weights (optional)</legend>
             <p className="muted small mb-3">
-              A weight you can lift for about 8 reps. GymFit uses these to suggest weights for every exercise you
+              A weight you can lift for about 8 reps. Plate Expectations uses these to suggest weights for every exercise you
               haven&apos;t logged yet, then follows what you actually lift. Leave any you don&apos;t know; it estimates them.
             </p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

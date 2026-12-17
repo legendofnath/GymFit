@@ -152,7 +152,9 @@ export function restoreWorkout(log: WorkoutLog) {
 
 // ---------- backup ----------
 
-const BACKUP_APP = "GymFit";
+const BACKUP_APP = "Plate Expectations";
+/** Backups made before the app was renamed still import. */
+const LEGACY_BACKUP_APPS: readonly string[] = ["GymFit"];
 const BACKUP_VERSION = 1;
 
 type Saved = Pick<State, "body" | "prefs" | "gymId" | "customGyms" | "edits" | "log"> & Partial<Pick<State, "bodyLog" | "plan" | "templates">>;
@@ -188,7 +190,7 @@ export function exportBackup(state: State, now: number): { filename: string; tex
   };
   // Local date, so an evening backup is named for today rather than tomorrow in UTC.
   const day = localDate(now);
-  return { filename: `gymfit-backup-${day}.json`, text: JSON.stringify(backup, null, 2) };
+  return { filename: `plate-expectations-backup-${day}.json`, text: JSON.stringify(backup, null, 2) };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -199,13 +201,13 @@ export function readBackup(text: string): { ok: true; data: Saved; workouts: num
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, message: "That file is not a GymFit backup. It could not be read." };
+    return { ok: false, message: "That file is not a Plate Expectations backup. It could not be read." };
   }
-  if (!isObject(parsed) || parsed.app !== BACKUP_APP || !isObject(parsed.data)) {
-    return { ok: false, message: "That file is not a GymFit backup." };
+  if (!isObject(parsed) || (parsed.app !== BACKUP_APP && !LEGACY_BACKUP_APPS.includes(String(parsed.app))) || !isObject(parsed.data)) {
+    return { ok: false, message: "That file is not a Plate Expectations backup." };
   }
   if (typeof parsed.version !== "number" || parsed.version > BACKUP_VERSION) {
-    return { ok: false, message: "This backup was made by a newer version of GymFit. Reload the app and try again." };
+    return { ok: false, message: "This backup was made by a newer version of Plate Expectations. Reload the app and try again." };
   }
   const d = parsed.data;
   const log = Array.isArray(d.log) ? d.log : [];

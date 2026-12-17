@@ -8,9 +8,9 @@ import { AppFrame } from "@/components/AppFrame";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GymFit",
+  title: "Plate Expectations",
   description: "Workouts built from the equipment at your gym.",
-  appleWebApp: { capable: true, title: "GymFit", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Plate Expectations", statusBarStyle: "default" },
   icons: { apple: "/icons/apple-touch-icon.png" },
 };
 

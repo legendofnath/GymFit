@@ -1,4 +1,4 @@
--- fit^3 database schema for Supabase (Postgres).
+-- Plate Expectations database schema for Supabase (Postgres).
 -- Run this once in the Supabase SQL editor for a new project.
 
 -- ---------------------------------------------------------------------------

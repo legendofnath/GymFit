@@ -87,8 +87,10 @@ export const STYLE_FOR_GOAL: Record<Goal, Style> = Object.fromEntries(
 ) as Record<Goal, Style>;
 
 const WARMUP_SECONDS = 5 * 60;
-const SECONDS_PER_SET = 45;
-const SETUP_SECONDS = 60;
+// Real gym time: about 50 seconds to do a set, and two and a half minutes per
+// exercise to walk over, set up, load plates or wait for a machine.
+const SECONDS_PER_SET = 50;
+const SETUP_SECONDS = 150;
 const MIN_EXERCISES = 3;
 const FINISHER_MINUTES = 10;
 
@@ -179,7 +181,7 @@ export function prescribe(
   };
 }
 
-function itemSeconds(item: PlanExercise): number {
+export function itemSeconds(item: PlanExercise): number {
   return item.minutes ? item.minutes * 60 : item.sets * (SECONDS_PER_SET + item.rest_seconds) + SETUP_SECONDS;
 }
 

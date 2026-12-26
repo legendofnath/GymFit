@@ -24,8 +24,9 @@ test("an excluded exercise is never suggested", () => {
 });
 
 test("a focus muscle gets an extra exercise on days that train it", () => {
-  const legs = generateSplitDay(base, commercial, "ppl", 2, { seed: "f" });
-  const focused = generateSplitDay({ ...base, focus: ["glutes"] }, commercial, "ppl", 2, { seed: "f" });
+  const long = { ...base, session_minutes: 100 };
+  const legs = generateSplitDay(long, commercial, "ppl", 2, { seed: "f" });
+  const focused = generateSplitDay({ ...long, focus: ["glutes"] }, commercial, "ppl", 2, { seed: "f" });
   const glutes = (d: typeof legs) => d.exercises.filter((e) => EXERCISES_BY_ID[e.exercise_id].muscle === "glutes").length;
   assert.ok(glutes(focused) > glutes(legs));
 });

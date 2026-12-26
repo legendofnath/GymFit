@@ -10,6 +10,7 @@ import { EXERCISES_BY_ID } from "@/lib/exercises";
 import {
   STYLE_FOR_GOAL,
   estimateMinutes,
+  itemSeconds,
   findSubstitute,
   generateSplitDay,
   type GeneratorProfile,
@@ -73,15 +74,6 @@ const nowHHMM = () => {
   return `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 };
 
-function clockTime(hhmm: string, add: number): string {
-  const [h, m] = hhmm.split(":").map(Number);
-  const total = (h * 60 + m + Math.round(add)) % (24 * 60);
-  return new Date(2000, 0, 1, Math.floor(total / 60), total % 60).toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
 /** 95 -> "1:35", 3725 -> "1:02:05" */
 function formatClock(seconds: number): string {
   const ss = String(seconds % 60).padStart(2, "0");
@@ -90,7 +82,7 @@ function formatClock(seconds: number): string {
 }
 
 function itemMinutes(item: PlanExercise): number {
-  return item.minutes ?? (item.sets * (45 + item.rest_seconds) + 60) / 60;
+  return itemSeconds(item) / 60;
 }
 
 const hhmmOf = (ms: number) => {
@@ -127,7 +119,8 @@ function Dashboard() {
   const [dayIndex, setDayIndex] = useState(saved?.day.day_index ?? recommendation.dayIndex);
   const [minutes, setMinutes] = useState(saved?.minutes ?? prefs.session_minutes);
   const [goal, setGoal] = useState<Goal>(saved?.goal ?? prefs.goal);
-  const [startAt, setStartAt] = useState(saved?.start ?? nowHHMM);
+  // Kept with the session for older saved data; the schedule no longer shows clock times.
+  const [startAt] = useState(saved?.start ?? nowHHMM);
   const [notice, setNotice] = useState<string | null>(null);
   const [sheet, setSheet] = useState<string | null>(null);
   const [platesFor_, setPlatesFor] = useState<string | null>(null);
@@ -515,21 +508,8 @@ function Dashboard() {
     ? Object.values(saved.entries ?? {}).reduce((n, list) => n + list.filter((e) => e.done).length, 0)
     : 0;
   const total = saved ? estimateMinutes(saved.day) : 0;
-  let elapsed = 5;
-  const timeline = saved?.day.exercises.map((item) => {
-    const at = elapsed;
-    elapsed += itemMinutes(item);
-    return at;
-  });
   const leftOpen = saved ? isLeftOpen(saved, tick) : false;
   const lastAt = saved ? lastActive(saved) : null;
-  // Once the workout clock runs, the schedule follows the real start time.
-  const startHHMM = saved?.started_at
-    ? (() => {
-        const d = new Date(saved.started_at);
-        return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-      })()
-    : (saved?.start ?? "00:00");
   const at = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
   const style = saved ? (SPLITS_BY_ID[saved.day.split ?? ""]?.days[saved.day.day_index ?? 0]?.style ?? STYLE_FOR_GOAL[saved.goal]) : null;
@@ -766,13 +746,7 @@ function Dashboard() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="field-label" htmlFor="start">
-                Start at
-              </label>
-              <input id="start" type="time" className="input" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
-            </div>
+          <div className="grid grid-cols-1 gap-4">
             <div>
               <label className="field-label" htmlFor="goal">
                 Goal
@@ -905,8 +879,7 @@ function Dashboard() {
                   <div>
                     <h2 className="display">{saved.day.focus}</h2>
                     <p className="muted">
-                      {SPLITS_BY_ID[saved.day.split ?? ""]?.name ?? "Workout"} · {GOAL_NAME[saved.goal]} ·{" "}
-                      {clockTime(startHHMM, 0)} to {clockTime(startHHMM, total)}
+                      {SPLITS_BY_ID[saved.day.split ?? ""]?.name ?? "Workout"} · {GOAL_NAME[saved.goal]} · about {total} minutes at your own pace
                     </p>
                   </div>
                   <dl className="flex gap-6">
@@ -1001,7 +974,7 @@ function Dashboard() {
               <ol className="flex flex-col gap-2">
                 <li className="well flex flex-col gap-3">
                   <div className="flex items-center gap-4">
-                    <span className="num w-16 shrink-0 text-lg">{clockTime(startHHMM, 0)}</span>
+                    <span className="num w-16 shrink-0 text-lg">5 min</span>
                     <span>
                       <span className="block font-semibold">Warm-up, 5 minutes</span>
                       <span className="muted small">Easy cardio, a few moves for today&apos;s muscles, then two light sets of your first exercise.</span>
@@ -1049,7 +1022,9 @@ function Dashboard() {
                       }}
                     >
                       <div className="flex items-start gap-3 sm:gap-4">
-                        <span className="num w-16 shrink-0 pt-0.5 text-lg">{clockTime(startHHMM, timeline![i])}</span>
+                        <span className="num w-16 shrink-0 pt-0.5 text-lg" title="Rough time for this exercise, including setup and rest">
+                          ~{Math.max(1, Math.round(itemMinutes(item)))} min
+                        </span>
                         <button
                           className="well hidden h-16 w-20 shrink-0 p-1 sm:block"
                           onClick={() => setSheet(item.exercise_id)}

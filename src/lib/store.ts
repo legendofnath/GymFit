@@ -6,6 +6,7 @@ import type { WorkoutLog } from "./history";
 import type { WeekPlanState } from "./plan";
 import type { SavedWorkout } from "./custom";
 import type { Anchors } from "./startweights";
+import type { TargetId } from "./targets";
 import type { AvoidTag, Feel, Goal, Muscle, PlanDay, Units, Variety } from "./types";
 
 export interface Body {
@@ -28,6 +29,8 @@ export interface Preferences {
   split?: string;
   /** Play a sound when rest ends. On unless turned off. */
   rest_sound?: boolean;
+  /** The specific target picked in setup (classic bodybuilder, powerlifter …). */
+  target?: TargetId;
   /** Up to two muscles to give extra work. */
   focus?: Muscle[];
   /** How much workouts change week to week. Balanced when unset. */

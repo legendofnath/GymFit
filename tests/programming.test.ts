@@ -70,3 +70,23 @@ test("a lighter session has fewer sets and less weight; starting weights fill in
   assert.equal(same.target_weight, 90);
   assert.ok(same.sets < lift.sets);
 });
+
+import { TARGETS, splitForTarget } from "../src/lib/targets";
+import { SPLITS_BY_ID } from "../src/lib/splits";
+
+test("every target points at real exercises and splits, and has a split for 2 to 6 days or a fallback", () => {
+  for (const t of TARGETS) {
+    for (const id of t.favour) assert.ok(EXERCISES_BY_ID[id], `${t.id}: ${id}`);
+    for (const id of t.splits) assert.ok(SPLITS_BY_ID[id], `${t.id}: ${id}`);
+  }
+  assert.equal(splitForTarget("powerlifter", 4, SPLITS_BY_ID), "strength_four");
+  assert.equal(splitForTarget("classic_bodybuilder", 6, SPLITS_BY_ID), "arnold");
+  assert.equal(splitForTarget("lower_body", 3, SPLITS_BY_ID), "lower_focus");
+});
+
+test("a target's signature exercises are favoured", () => {
+  const plain = ids(generateSplitDay({ ...base, goal: "strength" }, commercial, "upper_lower", 1, { seed: "t" }));
+  const strongman = ids(generateSplitDay({ ...base, goal: "strength", target: "strongman" }, commercial, "upper_lower", 1, { seed: "t" }));
+  const fav = TARGETS.find((t) => t.id === "strongman")!.favour;
+  assert.ok(strongman.filter((id) => fav.includes(id)).length > plain.filter((id) => fav.includes(id)).length, strongman.join(", "));
+});

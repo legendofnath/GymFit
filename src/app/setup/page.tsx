@@ -16,7 +16,7 @@ import {
 import { BackupPanel } from "@/components/BackupPanel";
 import { saveProfile, updatePrefs } from "@/lib/data";
 import { EXERCISES_BY_ID } from "@/lib/exercises";
-import { GOALS, GOAL_ORDER } from "@/lib/goals";
+import { TARGETS, TARGETS_BY_ID, splitForTarget, targetForGoal, type TargetId } from "@/lib/targets";
 import { SPLITS_BY_ID } from "@/lib/splits";
 import { MUSCLE_NAME } from "@/components/ExerciseSheet";
 import { ANCHOR_NAME, resolveAnchors, type Anchor, type Anchors } from "@/lib/startweights";
@@ -33,7 +33,7 @@ const ANCHOR_RANGE: Record<Units, number[]> = {
   kg: Array.from({ length: 140 }, (_, i) => 10 + i * 2.5),
 };
 
-const GOAL_CHOICES = GOAL_ORDER.map((id) => ({ id, name: GOALS[id].name, detail: GOALS[id].detail }));
+
 
 const AVOID: { id: AvoidTag; name: string }[] = [
   { id: "overhead", name: "Pressing overhead" },
@@ -75,12 +75,19 @@ function SetupForm() {
       : "",
   );
 
-  const [goal, setGoal] = useState<Goal>(savedPrefs?.goal ?? "strength");
+  const [target, setTarget] = useState<TargetId>(savedPrefs?.target ?? targetForGoal(savedPrefs?.goal ?? "general"));
+  const goal: Goal = TARGETS_BY_ID[target].goal;
   const [experience, setExperience] = useState<1 | 2 | 3>(savedPrefs?.experience ?? 1);
   const [days, setDays] = useState(savedPrefs?.days_per_week ?? 3);
   const [minutes, setMinutes] = useState(savedPrefs?.session_minutes ?? 60);
   const [avoid, setAvoid] = useState<AvoidTag[]>(savedPrefs?.avoid ?? []);
   const [focus, setFocus] = useState<Muscle[]>(savedPrefs?.focus ?? []);
+
+  /** Choosing a target also sets the muscles it gives extra work; they can still be changed. */
+  function chooseTarget(id: TargetId) {
+    setTarget(id);
+    setFocus(TARGETS_BY_ID[id].focus);
+  }
   const [variety, setVariety] = useState<Variety>(savedPrefs?.variety ?? "balanced");
   const toUnit = (kg: number) => (units === "lb" ? Math.round((kg * 2.20462) / 5) * 5 : Math.round(kg / 2.5) * 2.5);
   const [anchors, setAnchors] = useState<Partial<Record<Anchor, string>>>(() =>
@@ -109,15 +116,16 @@ function SetupForm() {
   function finish(event: React.FormEvent) {
     event.preventDefault();
     // Keep the chosen split only if it still suits the number of days.
-    const keepSplit = savedPrefs?.split && SPLITS_BY_ID[savedPrefs.split]?.daysPerWeek.includes(days);
+    const keepSplit = savedPrefs?.split && SPLITS_BY_ID[savedPrefs.split]?.daysPerWeek.includes(days) && savedPrefs.target === target;
     const prefs: Preferences = {
       goal,
+      target,
       experience,
       days_per_week: days,
       session_minutes: minutes,
       avoid,
       units,
-      split: keepSplit ? savedPrefs?.split : undefined,
+      split: keepSplit ? savedPrefs?.split : (splitForTarget(target, days, SPLITS_BY_ID) ?? undefined),
       rest_sound: savedPrefs?.rest_sound,
       focus,
       variety,
@@ -298,18 +306,30 @@ function SetupForm() {
       ) : (
         <form className="flex flex-col gap-7" onSubmit={finish}>
           <fieldset>
-            <legend className="field-label">Main goal</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {GOAL_CHOICES.map((g) => (
-                <label key={g.id} className="option">
-                  <input type="radio" name="goal" checked={goal === g.id} onChange={() => setGoal(g.id)} />
-                  <span className="option-body">
-                    <span className="display block text-2xl">{g.name}</span>
-                    <span className="muted small mt-1 block">{g.detail}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
+            <legend className="field-label">What are you training for?</legend>
+            <p className="muted small mb-3">
+              Pick the closest. The names are reference points for a look or a way of training; elite physiques take
+              years, and genetics play a big part.
+            </p>
+            {(["Look", "Perform", "Feel"] as const).map((group) => (
+              <div key={group} className="mb-4">
+                <p className="small mb-2 font-semibold">
+                  {group === "Look" ? "Change how I look" : group === "Perform" ? "Perform better" : "Feel better"}
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {TARGETS.filter((t) => t.group === group).map((t) => (
+                    <label key={t.id} className="option">
+                      <input type="radio" name="target" checked={target === t.id} onChange={() => chooseTarget(t.id)} />
+                      <span className="option-body">
+                        <span className="display block text-2xl">{t.name}</span>
+                        <span className="muted small mt-1 block">{t.detail}</span>
+                        {t.think && <span className="small mt-2 block">Think: {t.think}</span>}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
           </fieldset>
 
           <fieldset>

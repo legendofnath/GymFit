@@ -1,5 +1,6 @@
 import { EXERCISES, EXERCISES_BY_ID } from "./exercises";
 import { CALISTHENICS_KIT, GOALS } from "./goals";
+import { TARGETS_BY_ID, type TargetId } from "./targets";
 import { SPLITS_BY_ID, type Slot, type SplitDay, type Style } from "./splits";
 import type {
   AvoidTag,
@@ -34,6 +35,8 @@ export interface GeneratorProfile {
   excluded?: string[];
   /** Exercises kept on a split day, keyed "split:dayIndex". */
   pins?: Record<string, string[]>;
+  /** The specific target the member chose; its signature exercises get a boost. */
+  target?: TargetId;
 }
 
 /** What the generator knows about recent training. */
@@ -213,7 +216,7 @@ export function scoreExercise(
   slot: Slot,
   style: Style,
   day: Exercise[],
-  profile: Pick<GeneratorProfile, "experience"> & Partial<Pick<GeneratorProfile, "variety" | "focus" | "goal">>,
+  profile: Pick<GeneratorProfile, "experience"> & Partial<Pick<GeneratorProfile, "variety" | "focus" | "goal" | "target">>,
   recent: string[],
   seed: string,
 ): number {
@@ -223,6 +226,8 @@ export function scoreExercise(
     score += ex.requires.every((r) => CALISTHENICS_KIT.has(r)) ? 6 : -14;
   }
   if (profile.focus?.includes(ex.muscle)) score += 1;
+  // Exercises the chosen kind of athlete is known for.
+  if (profile.target && TARGETS_BY_ID[profile.target]?.favour.includes(ex.id)) score += 5;
   if (slot.role !== "finisher") {
     score += TIER_FIT[slot.role][ex.tier];
     const [lo, hi] = slot.scheme?.reps ?? PRESCRIPTION[style][slot.role].reps;
@@ -313,6 +318,25 @@ function buildDay(
     }
     chosen.push(best);
     items.push(prescribe(best, slot.role, style, profile.units, history, slot.scheme, ctx));
+  }
+
+  // One signature exercise of the chosen target (a carry for strongman, a jump for an athlete),
+  // if it suits the day: it trains today's muscles, or it's a carry, jump or slam that suits any day.
+  const favour = profile.target ? TARGETS_BY_ID[profile.target]?.favour ?? [] : [];
+  const anyDay = (ex: Exercise) => ex.pattern === "carry" || ex.avoid.includes("jumping") || ex.id === "sled_push";
+  if (favour.length && chosen.filter((ex) => favour.includes(ex.id)).length < 2) {
+    const signature = favour
+      .map((id) => usable.find((e) => e.id === id))
+      .filter((ex): ex is Exercise => Boolean(ex) && !chosen.includes(ex!) && ex!.kind !== "cardio" && (template.muscles.includes(ex!.muscle) || anyDay(ex!)))
+      .sort((a, b) => (recent.includes(a.id) ? 1 : 0) - (recent.includes(b.id) ? 1 : 0))[0];
+    if (signature) {
+      chosen.push(signature);
+      // Placed after the main lifts as a secondary exercise, so trimming for time keeps it.
+      const after = items.findIndex((i) => i.role !== "main");
+      const item = prescribe(signature, "secondary", style, profile.units, history, undefined, ctx);
+      if (after < 0) items.push(item);
+      else items.splice(after, 0, item);
+    }
   }
 
   // Pinned exercises that no slot picked are added as accessories.

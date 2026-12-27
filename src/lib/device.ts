@@ -11,6 +11,11 @@ export function isStandalone(): boolean {
   return window.matchMedia?.("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
+/** Chrome on iPhone or iPad. */
+export function isIOSChrome(): boolean {
+  return typeof navigator !== "undefined" && /CriOS/.test(navigator.userAgent);
+}
+
 export function isIOS(): boolean {
   if (typeof navigator === "undefined") return false;
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

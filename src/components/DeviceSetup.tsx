@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { askPersistentStorage, isIOS, isStandalone, registerServiceWorker } from "@/lib/device";
+import { askPersistentStorage, isIOS, isIOSChrome, isStandalone, registerServiceWorker } from "@/lib/device";
 import { watchErrors } from "@/lib/errors";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -26,6 +26,7 @@ export function InstallCard() {
   const [deferred, setDeferred] = useState<InstallEvent | null>(null);
   const [hidden, setHidden] = useState(true);
   const [ios, setIos] = useState(false);
+  const [iosChrome, setIosChrome] = useState(false);
 
   useEffect(() => {
     let dismissed = false;
@@ -37,6 +38,7 @@ export function InstallCard() {
     // Reading the device happens after mount, so the first paint matches the server.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIos(isIOS());
+    setIosChrome(isIOSChrome());
     setHidden(dismissed || isStandalone());
     const onPrompt = (e: Event) => {
       e.preventDefault();
@@ -66,7 +68,13 @@ export function InstallCard() {
         It opens like an app, works with no signal in the gym, and keeps your workouts safe.
         {ios && " On iPhone, a website you don't open for a week can have its saved data cleared; the home screen app doesn't."}
       </p>
-      {ios ? (
+      {iosChrome ? (
+        <ol className="small flex list-decimal flex-col gap-1 pl-5">
+          <li>Tap the Share button in Chrome&apos;s address bar (the square with an arrow, top right).</li>
+          <li>Scroll down and tap Add to Home Screen. If you don&apos;t see it, tap Edit Actions to add it.</li>
+          <li>Tap Add, then open the app from your home screen from now on.</li>
+        </ol>
+      ) : ios ? (
         <ol className="small flex list-decimal flex-col gap-1 pl-5">
           <li>Tap the Share button at the bottom of Safari (the square with an arrow).</li>
           <li>Scroll down and tap Add to Home Screen.</li>

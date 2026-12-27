@@ -42,6 +42,7 @@ import { GENERAL_WARMUP, routineFor } from "@/lib/warmups";
 import { WarmupList } from "@/components/WarmupList";
 import { InstallCard } from "@/components/DeviceSetup";
 import { GOALS, GOAL_ORDER } from "@/lib/goals";
+import { TARGETS_BY_ID } from "@/lib/targets";
 import { keepScreenOn, letScreenSleep, playRestOver, unlockSound } from "@/lib/alerts";
 import { MUSCLE_NAME } from "@/components/ExerciseSheet";
 import { elapsedSeconds, finishTimeFrom, isLeftOpen, lastActive, timerEnd } from "@/lib/session";
@@ -879,7 +880,9 @@ function Dashboard() {
                   <div>
                     <h2 className="display">{saved.day.focus}</h2>
                     <p className="muted">
-                      {SPLITS_BY_ID[saved.day.split ?? ""]?.name ?? "Workout"} · {GOAL_NAME[saved.goal]} · about {total} minutes at your own pace
+                      {SPLITS_BY_ID[saved.day.split ?? ""]?.name ?? "Workout"} ·{" "}
+                      {prefs.target && saved.goal === prefs.goal ? TARGETS_BY_ID[prefs.target].name : GOAL_NAME[saved.goal]} · about {total} minutes at
+                      your own pace
                     </p>
                   </div>
                   <dl className="flex gap-6">
@@ -1342,7 +1345,14 @@ function Dashboard() {
       </section>
 
       {(rest || restOver) && (
-        <div role="timer" aria-live="polite" className="fixed inset-x-0 bottom-20 z-40 mx-auto max-w-md px-5 sm:bottom-6">
+        // At the top of the screen: iPhone browsers treat taps near the bottom edge as a request to show their
+        // own toolbar, so buttons down there can miss the first tap.
+        <div
+          role="timer"
+          aria-live="polite"
+          className="fixed inset-x-0 top-0 z-40 mx-auto max-w-md px-3"
+          style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}
+        >
           <div className="panel flex items-center gap-4 py-3 shadow-lg" style={{ outline: `1.5px solid ${restOver ? "var(--plate-green)" : "var(--edge)"}` }}>
             {rest ? (
               <>
@@ -1355,10 +1365,10 @@ function Dashboard() {
                     <span style={{ width: `${Math.min(100, (Math.max(0, rest.end - tick) / 1000 / rest.total) * 100)}%` }} />
                   </div>
                 </div>
-                <button className="btn btn-sm" onClick={() => setRest({ ...rest, end: rest.end + 30000, total: rest.total + 30 })}>
+                <button className="btn btn-sm min-h-11" onClick={() => setRest({ ...rest, end: rest.end + 30000, total: rest.total + 30 })}>
                   +30s
                 </button>
-                <button className="btn btn-sm" onClick={() => setRest(null)}>
+                <button className="btn btn-sm min-h-11" onClick={() => setRest(null)}>
                   Skip
                 </button>
                 <button
